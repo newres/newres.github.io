@@ -4,8 +4,105 @@
     <link href="https://www.newresalhaider.com/tags/elixir/atom.xml" rel="self" type="application/atom+xml"/>
     <link href="https://www.newresalhaider.com"/>
     <generator uri="https://www.getzola.org/">Zola</generator>
-    <updated>2026-04-05T00:00:00+00:00</updated>
+    <updated>2026-10-30T00:00:00+00:00</updated>
     <id>https://www.newresalhaider.com/tags/elixir/atom.xml</id>
+    <entry xml:lang="en">
+        <title>ProfSpeak</title>
+        <published>2026-10-30T00:00:00+00:00</published>
+        <updated>2026-10-30T00:00:00+00:00</updated>
+        <author>
+          <name>Unknown</name>
+        </author>
+        <link rel="alternate" href="https://www.newresalhaider.com/post/profspeak/" type="text/html"/>
+        <id>https://www.newresalhaider.com/post/profspeak/</id>
+        
+        <content type="html">&lt;p&gt;In the age of GenAI, text based communication can often be cumbersome. Many AI models generate verbose texts by default and editing them down for length or clarity is often not done. I have found reading such texts very taxing, even if the content itself is interesting. Then it occurred to me from my academia days how some professors are good at getting to the essence of what needs to be written, with very few words. Maybe we could get AI to write similar to that.&lt;&#x2F;p&gt;
+&lt;p&gt;In order to see how this could be done I have set up a small experiment: use a small local model to translate any piece of text into something a professor would write. This &lt;code&gt;ProfSpeak&lt;&#x2F;code&gt; experiment is the topic of this article.&lt;&#x2F;p&gt;
+&lt;!-- The question here, as with any summary, is what you keep and what you leave out. In this article we are going to summarize the text in a way that mimics the shorthand that professors in academia sometimes communicate.  --&gt;
+&lt;figure class=centeredfig&gt;
+    &lt;img src=featured.png&gt;
+    
+    &lt;figcaption&gt;
+        
+        &lt;h4&gt;A robot professor translating verbose language into short summaries.&lt;&#x2F;h4&gt;
+        
+        
+    &lt;&#x2F;figcaption&gt;
+&lt;&#x2F;figure&gt;
+&lt;!-- Anecdotally the feedback of an academic supervisor is often seen as concise and to the point. There is even some recent research, by [Abdelhalim and Alsahil (2025)](https:&#x2F;&#x2F;www.nature.com&#x2F;articles&#x2F;s41599-025-04498-4), that provides empirical evidence to this observation, describing the supervisors&#x27; feedback as direct and straightforward. --&gt;
+&lt;p&gt;To implement &lt;code&gt;ProfSpeak&lt;&#x2F;code&gt;, we are going to use the &lt;a href=&quot;https:&#x2F;&#x2F;github.com&#x2F;agentjido&#x2F;req_llm&quot;&gt;ReqLLM framework&lt;&#x2F;a&gt;. ReqLLM itself is a framework in &lt;a href=&quot;https:&#x2F;&#x2F;elixir-lang.org&#x2F;&quot;&gt;Elixir&lt;&#x2F;a&gt; that abstracts away the implementation details of LLM providers and models and gives a clean and generic API to use them. There are of course libraries in many other languages that can do similar setups.&lt;&#x2F;p&gt;
+&lt;!-- Given that we do not need a computationally heavy model for this task we are going to use a local model, [Granite](https:&#x2F;&#x2F;ollama.com&#x2F;library&#x2F;granite4), with [ollama](https:&#x2F;&#x2F;ollama.com&#x2F;) to run it locally. Probably many other models would also work here, but I found Granite to be quite sufficient for this task. It does not take much resources and works fast. --&gt;
+&lt;p&gt;Getting ReqLLm up and running can be done with very few lines in a fresh Elixir project, where we defined the module &lt;code&gt;ProfSpeak&lt;&#x2F;code&gt; seen below:&lt;&#x2F;p&gt;
+&lt;pre data-lang=&quot;elixir&quot; style=&quot;background-color:#2b303b;color:#c0c5ce;&quot; class=&quot;language-elixir &quot;&gt;&lt;code class=&quot;language-elixir&quot; data-lang=&quot;elixir&quot;&gt;&lt;span style=&quot;color:#b48ead;&quot;&gt;defmodule &lt;&#x2F;span&gt;&lt;span style=&quot;color:#ebcb8b;&quot;&gt;Profspeak &lt;&#x2F;span&gt;&lt;span style=&quot;color:#b48ead;&quot;&gt;do
+&lt;&#x2F;span&gt;&lt;span&gt;  &lt;&#x2F;span&gt;&lt;span style=&quot;color:#65737e;&quot;&gt;@moduledoc &amp;quot;&amp;quot;&amp;quot;
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#65737e;&quot;&gt;  Documentation for `Profspeak`.
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#65737e;&quot;&gt;  &amp;quot;&amp;quot;&amp;quot;
+&lt;&#x2F;span&gt;&lt;span&gt;
+&lt;&#x2F;span&gt;&lt;span&gt;  &lt;&#x2F;span&gt;&lt;span style=&quot;color:#65737e;&quot;&gt;@doc &amp;quot;&amp;quot;&amp;quot;
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#65737e;&quot;&gt;  translate.
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#65737e;&quot;&gt;
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#65737e;&quot;&gt;  ## Examples
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#65737e;&quot;&gt;
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#65737e;&quot;&gt;      iex&amp;gt; Profspeak.translate(&amp;quot;Could you perhaps take another look.&amp;quot;)
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#65737e;&quot;&gt;  &amp;quot;&amp;quot;&amp;quot;
+&lt;&#x2F;span&gt;&lt;span&gt;  &lt;&#x2F;span&gt;&lt;span style=&quot;color:#b48ead;&quot;&gt;def &lt;&#x2F;span&gt;&lt;span style=&quot;color:#8fa1b3;&quot;&gt;model &lt;&#x2F;span&gt;&lt;span style=&quot;color:#b48ead;&quot;&gt;do
+&lt;&#x2F;span&gt;&lt;span&gt;    &lt;&#x2F;span&gt;&lt;span style=&quot;color:#ebcb8b;&quot;&gt;ReqLLM&lt;&#x2F;span&gt;&lt;span&gt;.model!(%{&lt;&#x2F;span&gt;&lt;span style=&quot;color:#d08770;&quot;&gt;provider: &lt;&#x2F;span&gt;&lt;span style=&quot;color:#a3be8c;&quot;&gt;:ollama&lt;&#x2F;span&gt;&lt;span&gt;, &lt;&#x2F;span&gt;&lt;span style=&quot;color:#d08770;&quot;&gt;id: &lt;&#x2F;span&gt;&lt;span&gt;&amp;quot;&lt;&#x2F;span&gt;&lt;span style=&quot;color:#a3be8c;&quot;&gt;granite4:3b&lt;&#x2F;span&gt;&lt;span&gt;&amp;quot;})
+&lt;&#x2F;span&gt;&lt;span&gt;  &lt;&#x2F;span&gt;&lt;span style=&quot;color:#b48ead;&quot;&gt;end
+&lt;&#x2F;span&gt;&lt;span&gt;
+&lt;&#x2F;span&gt;&lt;span&gt;  &lt;&#x2F;span&gt;&lt;span style=&quot;color:#b48ead;&quot;&gt;def &lt;&#x2F;span&gt;&lt;span style=&quot;color:#8fa1b3;&quot;&gt;prompt &lt;&#x2F;span&gt;&lt;span style=&quot;color:#b48ead;&quot;&gt;do
+&lt;&#x2F;span&gt;&lt;span&gt;    &amp;quot;&amp;quot;&amp;quot;
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#a3be8c;&quot;&gt;    Rewrite the user&amp;#39;s text in concise, direct language.
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#a3be8c;&quot;&gt;
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#a3be8c;&quot;&gt;    First remove unnecessary niceties, politeness, hedging, repetition, and filler.
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#a3be8c;&quot;&gt;    Then make only the minimum wording changes needed for clarity.
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#a3be8c;&quot;&gt;
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#a3be8c;&quot;&gt;    Preserve everything else exactly: meaning, intent, timing, urgency,
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#a3be8c;&quot;&gt;    conditions, uncertainty, and vague references.
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#a3be8c;&quot;&gt;
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#a3be8c;&quot;&gt;    Do not add information or make the request stronger or weaker.
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#a3be8c;&quot;&gt;    Do not explain or interpret the text.
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#a3be8c;&quot;&gt;
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#a3be8c;&quot;&gt;    Return only the rewritten text.
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#a3be8c;&quot;&gt;    &lt;&#x2F;span&gt;&lt;span&gt;&amp;quot;&amp;quot;&amp;quot;
+&lt;&#x2F;span&gt;&lt;span&gt;  &lt;&#x2F;span&gt;&lt;span style=&quot;color:#b48ead;&quot;&gt;end
+&lt;&#x2F;span&gt;&lt;span&gt;
+&lt;&#x2F;span&gt;&lt;span&gt;  &lt;&#x2F;span&gt;&lt;span style=&quot;color:#b48ead;&quot;&gt;def &lt;&#x2F;span&gt;&lt;span style=&quot;color:#8fa1b3;&quot;&gt;translate&lt;&#x2F;span&gt;&lt;span&gt;(text) &lt;&#x2F;span&gt;&lt;span style=&quot;color:#b48ead;&quot;&gt;do
+&lt;&#x2F;span&gt;&lt;span&gt;    &lt;&#x2F;span&gt;&lt;span style=&quot;color:#ebcb8b;&quot;&gt;ReqLLM&lt;&#x2F;span&gt;&lt;span&gt;.generate_text!(model(), text, &lt;&#x2F;span&gt;&lt;span style=&quot;color:#d08770;&quot;&gt;system_prompt:&lt;&#x2F;span&gt;&lt;span&gt; prompt())
+&lt;&#x2F;span&gt;&lt;span&gt;  &lt;&#x2F;span&gt;&lt;span style=&quot;color:#b48ead;&quot;&gt;end
+&lt;&#x2F;span&gt;&lt;span style=&quot;color:#b48ead;&quot;&gt;end
+&lt;&#x2F;span&gt;&lt;&#x2F;code&gt;&lt;&#x2F;pre&gt;
+&lt;p&gt;The code is reasonably straightforward with the function &lt;code&gt;model&lt;&#x2F;code&gt; setting up the &lt;a href=&quot;https:&#x2F;&#x2F;ollama.com&#x2F;library&#x2F;granite4&quot;&gt;Granite micro (3b) parameters&lt;&#x2F;a&gt; model with our provider &lt;a href=&quot;https:&#x2F;&#x2F;ollama.com&#x2F;&quot;&gt;Ollama&lt;&#x2F;a&gt;. While many other models could do the job I have found this model very capable for the task while being very small and fast to use. The function &lt;code&gt;translate&lt;&#x2F;code&gt; is doing the actual work of generating text based on a given text, that also uses a system prompt that is also sent to a model. One can see it as a set of instructions to get the model translate the text in a way we intend.&lt;&#x2F;p&gt;
+&lt;p&gt;There were a number of variations of the systems prompt and models that were tried before settling on this combination. One of the issues that occurred sometimes is that mentioning professor in the base prompt would make the model rewrite the text more than we aim for. In order to hone in on a useful combination of the right model and prompt a set of tests were run and verified manually. &lt;&#x2F;p&gt;
+&lt;p&gt;The following tests were run with the Granite model mentioned above:&lt;&#x2F;p&gt;
+&lt;pre style=&quot;background-color:#2b303b;color:#c0c5ce;&quot;&gt;&lt;code&gt;&lt;span&gt;---
+&lt;&#x2F;span&gt;&lt;span&gt;INPUT:  Would you mind sending me the report when you get a chance? Thanks so much!
+&lt;&#x2F;span&gt;&lt;span&gt;OUTPUT: Please send the report as soon as possible.
+&lt;&#x2F;span&gt;&lt;span&gt;
+&lt;&#x2F;span&gt;&lt;span&gt;---
+&lt;&#x2F;span&gt;&lt;span&gt;INPUT:  I was just wondering if perhaps you might be able to take a look at this at some point when you have a little bit of time.
+&lt;&#x2F;span&gt;&lt;span&gt;OUTPUT: Please review this when you&amp;#39;re free.
+&lt;&#x2F;span&gt;&lt;span&gt;
+&lt;&#x2F;span&gt;&lt;span&gt;---
+&lt;&#x2F;span&gt;&lt;span&gt;INPUT:  I would greatly appreciate it if you could possibly provide me with your feedback on the attached document at your earliest convenience.
+&lt;&#x2F;span&gt;&lt;span&gt;OUTPUT: Please review and provide feedback on the attached document.
+&lt;&#x2F;span&gt;&lt;span&gt;
+&lt;&#x2F;span&gt;&lt;span&gt;---
+&lt;&#x2F;span&gt;&lt;span&gt;INPUT:  I think we should probably reconsider this approach, because I&amp;#39;m not entirely sure that this approach is really the best approach for what we&amp;#39;re trying to achieve.
+&lt;&#x2F;span&gt;&lt;span&gt;OUTPUT: We should rethink this approach since it may not be the most effective way to reach our goals.
+&lt;&#x2F;span&gt;&lt;span&gt;
+&lt;&#x2F;span&gt;&lt;span&gt;---
+&lt;&#x2F;span&gt;&lt;span&gt;INPUT:  Would you please send the final version of the report to Sarah before Friday, if that&amp;#39;s possible?
+&lt;&#x2F;span&gt;&lt;span&gt;OUTPUT: Please send Sarah the final report by Friday.
+&lt;&#x2F;span&gt;&lt;span&gt;
+&lt;&#x2F;span&gt;&lt;span&gt;---
+&lt;&#x2F;span&gt;&lt;span&gt;INPUT:  I was wondering if you could take another look at this.
+&lt;&#x2F;span&gt;&lt;span&gt;OUTPUT: Please review it again.
+&lt;&#x2F;span&gt;&lt;&#x2F;code&gt;&lt;&#x2F;pre&gt;
+&lt;p&gt;Although in the first test the model did change the level of urgency in the output overall the Granite model did a rock solid job (pun intended) at our small test. With very few lines of code and a small local model, we got a result that is pretty in line with what we intended to do.&lt;&#x2F;p&gt;
+&lt;p&gt;Of course this was just a very small experiment, but it shows how you can use a small local model to do some interesting things with summarization. One important takeaway for me is, even in such a small experiment, repeatedly testing the right input and model combination is a necessity when it comes to GenAI use. Ideally we would also immediately setup a test suite that can run the various combinations of models and prompts, and ideally even evaluate them. Exploring such testing is probably a worthwhile endeavor for another article.&lt;&#x2F;p&gt;
+</content>
+        
+    </entry>
     <entry xml:lang="en">
         <title>Growing Yggdrasil, the World Tree, with Ash</title>
         <published>2026-04-05T00:00:00+00:00</published>
