@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <title>Newres Al Haider</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.3/css/bulma.min.css"> -->
+  <link href="https:&#x2F;&#x2F;www.newresalhaider.com/style.css" rel="stylesheet">
+  <script type="text/javascript" src="https://www.newresalhaider.com/scripts/menu.js"></script>
+    <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@newresa">
+<meta name="twitter:creator" content="@newresa">
+
+
+<meta name="twitter:title" content="Twelve Angry Agents">
+<meta name="title" property="og:title" content="Twelve Angry Agents" />
+
+
+<meta name="twitter:description" content="An Experiment in Multi-Agent Deliberation Based on 12 Angry Men. 
+">
+<meta name="description" property="og:description" content="An Experiment in Multi-Agent Deliberation Based on 12 Angry Men. 
+" />
+
+
+<meta name="author" content="Newres Al Haider" />
+<meta property="article:author" content="Newres Al Haider">
+<meta property="og:type" content="article" />
+
+<meta property="article:published_time" content="2026-12-18">
+
+
+    
+        <meta property="article:tag" content="AI">
+    
+        <meta property="article:tag" content="GenAI">
+    
+        <meta property="article:tag" content="Agents">
+    
+        <meta property="article:tag" content="Elixir">
+    
+        <meta property="article:tag" content="LLM">
+    
+        <meta property="article:tag" content="Multi Agent Systems">
+    
+
+
+    <meta property="article:modified_time" content="2026-12-18">
+
+
+
+<meta property="twitter:image" content="https://www.newresalhaider.com/post/twelveangryagents/featured.png">
+<meta property="og:image" content="https://www.newresalhaider.com/post/twelveangryagents/featured.png" />
+
+
+</head>
+
+<body class="has-navbar-fixed-top">
+
+    <nav class="navbar is-primary is-fixed-top" role="navigation" aria-label="main navigation">
+    <div class="navbar-brand">
+        <a class="navbar-item" href="/">
+            <h1 class="title is-3">
+                Newres Al Haider
+            </h1>
+        </a>
+        <a role="button" class="navbar-burger" aria-label="menu" aria-expanded="false" data-target="NavbarMenu">
+            <span aria-hidden="true"></span>
+            <span aria-hidden="true"></span>
+            <span aria-hidden="true"></span>
+        </a>
+    </div>
+    <div id="NavbarMenu" class="navbar-menu">
+        <div class="navbar-start">
+        </div>
+        <div class="navbar-end">
+            <a class="navbar-item" href="/">
+                <h2 class="subtitle is-5">
+                    Home
+                </h2>
+            </a>
+            <a class="navbar-item" href="/post/">
+                <h2 class="subtitle is-5">
+                    Posts
+                </h2>
+            </a>
+            <a class="navbar-item" href="/project/">
+                <h2 class="subtitle is-5">
+                    Projects
+                </h2>
+            </a>
+            <a class="navbar-item" href="/publication/">
+                <h2 class="subtitle is-5">
+                    Publications
+                </h2>
+            </a>
+        </div>
+    </div>
+</nav>
+  <section class="section">
+    <div class="container">
+      
+
+<h1 class="title">
+    Twelve Angry Agents
+</h1>
+<p class="subtitle"><strong>2026-12-18</strong></p>
+<p>I have been fascinated with Multi-Agent Systems for a long while, and I quite enjoy the renaissance that LLMs and GenAI have brought to their implementations. One framework for building agent systems that I wanted to explore is <a href="https://jido.run/">Jido</a>. Jido is written in <a href="https://elixir-lang.org/">Elixir</a> and can leverage many benefits and libraries of the platform for handling AI, such as <a href="https://github.com/agentjido/req_llm">ReqLLM</a> that I have used <a href="https://www.newresalhaider.com/post/profspeak/">previously</a>.</p>
+<p>To get a proper hands-on experience with Jido, I thought I would implement a scaled-down version of the juror deliberation that can be seen in the movie &quot;12 Angry Men&quot;, but now with agents as jurors. As I am a fan of using local AI when possible, I thought it would be interesting to see how to implement and run our agents with a local LLM. </p>
+<figure class=centeredfig>
+    <img src=featured.png>
+    
+    <figcaption>
+        
+        <h4>Twelve robot jurors in a discussion.</h4>
+        
+        
+    </figcaption>
+</figure>
+<p>For those unfamiliar with it, <a href="https://en.wikipedia.org/wiki/12_Angry_Men">&quot;12 Angry Men&quot;</a> is a movie that tells a story of twelve men doing a jury deliberation on the conviction of a teenager charged with murder. It stars an ensemble cast, including <a href="https://en.wikipedia.org/wiki/Henry_Fonda">Henry Fonda</a> and <a href="https://en.wikipedia.org/wiki/Lee_J._Cobb">Lee J. Cobb</a>. It is an excellent drama, driven by strong performances in the conflict of the jurors that all discuss the case from very different backgrounds and viewpoints.</p>
+<p>To translate this into an application with Jido, we break down the problem into Jido domain concepts such as Agents and Actions. </p>
+<p>Agents are the main units for representing entities with behaviour. In Jido, they are represented as immutable structs that contain the agent's state and can be updated through commands. We want two types of agents for our representation: a JurorAgent, representing how a juror would behave, and a JuryCoordinatorAgent, which ensures that our agents deliberate in a sensible way to reach a verdict and does some bookkeeping for things like the transcript and the verdict.</p>
+<p>Actions are how we can represent what the agents can do. They can modify an agent's state, or do any kind of work. In our case we will have 3 different kinds of actions, conversing, casting a verdict and updating the agent's beliefs. In Jido, actions have a validated input and output, which come very handy for scenarios where the output can fail. For example, when a model does not return a proper response that would be a valid conversation.</p>
+<p>A nice thing about Jido is that it fits very well with regular Elixir code. We can use an agentic model where we would like and where it makes sense and &quot;regular&quot; code elsewhere. The main deliberation loop which lets the agents converse and deliberate will be run by regular functions. Here we will also direct what the agentic portion can do a bit as LLMs can really run away with the conversation. We will let the agents speak in turn and in cycles, where after each cycle there is a voting round, where each agent is polled whether it votes guilty, not guilty or undecided. If all agents voted guilty or not guilty the deliberation ends, if not, a new cycle with conversation is started until an unanimous verdict or maximum amount of cycles is reached.</p>
+<p>Hopefully this makes clear what we intend to do at a high level. Now let's dive into the code to see how everything fits together. The project that we created for this is an Elixir mix project where we used two  dependencies, Jido and ReqLLM. </p>
+<p>We will not go over every single file in the project, just some of the core ones. First let's look at the Agent definitions:</p>
+<pre data-lang="elixir" style="background-color:#2b303b;color:#c0c5ce;" class="language-elixir "><code class="language-elixir" data-lang="elixir"><span style="color:#b48ead;">defmodule </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Agents</span><span>.</span><span style="color:#ebcb8b;">JurorAgent </span><span style="color:#b48ead;">do
+</span><span>  </span><span style="color:#b48ead;">use </span><span style="color:#ebcb8b;">Jido</span><span>.</span><span style="color:#ebcb8b;">Agent</span><span>, </span><span style="color:#d08770;">name: </span><span>&quot;</span><span style="color:#a3be8c;">juror_agent</span><span>&quot;
+</span><span>
+</span><span>  agent </span><span style="color:#b48ead;">do
+</span><span>    schema(</span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Schemas</span><span>.</span><span style="color:#ebcb8b;">JurorSchema</span><span>.schema())
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span style="color:#b48ead;">end
+</span></code></pre>
+<pre data-lang="elixir" style="background-color:#2b303b;color:#c0c5ce;" class="language-elixir "><code class="language-elixir" data-lang="elixir"><span style="color:#b48ead;">defmodule </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Schemas</span><span>.</span><span style="color:#ebcb8b;">JurorSchema </span><span style="color:#b48ead;">do
+</span><span>  </span><span style="color:#b48ead;">def </span><span style="color:#8fa1b3;">schema </span><span style="color:#b48ead;">do
+</span><span>    </span><span style="color:#ebcb8b;">Zoi</span><span>.object(%{
+</span><span style="color:#65737e;">      # The juror&#39;s relatively enduring character definition.
+</span><span>      </span><span style="color:#d08770;">background: </span><span style="color:#ebcb8b;">Zoi</span><span>.string() |&gt; </span><span style="color:#ebcb8b;">Zoi</span><span>.default(&quot;&quot;),
+</span><span>      </span><span style="color:#d08770;">personality: </span><span style="color:#ebcb8b;">Zoi</span><span>.string() |&gt; </span><span style="color:#ebcb8b;">Zoi</span><span>.default(&quot;&quot;),
+</span><span>      </span><span style="color:#d08770;">values: </span><span style="color:#ebcb8b;">Zoi</span><span>.array(</span><span style="color:#ebcb8b;">Zoi</span><span>.string()) |&gt; </span><span style="color:#ebcb8b;">Zoi</span><span>.default([]),
+</span><span>      </span><span style="color:#d08770;">motivations: </span><span style="color:#ebcb8b;">Zoi</span><span>.array(</span><span style="color:#ebcb8b;">Zoi</span><span>.string()) |&gt; </span><span style="color:#ebcb8b;">Zoi</span><span>.default([]),
+</span><span>
+</span><span style="color:#65737e;">      # The juror&#39;s evolving beliefs about the case.
+</span><span>      </span><span style="color:#d08770;">beliefs: </span><span style="color:#ebcb8b;">Zoi</span><span>.array(</span><span style="color:#ebcb8b;">Zoi</span><span>.string()) |&gt; </span><span style="color:#ebcb8b;">Zoi</span><span>.default([])
+</span><span>    })
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span style="color:#b48ead;">end
+</span></code></pre>
+<p>The first module defines the juror agent, that imports and uses a schema to define the internal representation of the a juror. For each Juror we will have a text representation of the background, personality, values and motivations, which we will remain the same for the trial. Beliefs on the other hand can evolve depending on what has been presented to the juror. Note that Zoi is a schema validation library, which is used here to make sure that the state of the agent follows our definition. </p>
+<pre data-lang="elixir" style="background-color:#2b303b;color:#c0c5ce;" class="language-elixir "><code class="language-elixir" data-lang="elixir"><span style="color:#b48ead;">defmodule </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Agents</span><span>.</span><span style="color:#ebcb8b;">JuryCoordinatorAgent </span><span style="color:#b48ead;">do
+</span><span>  </span><span style="color:#b48ead;">use </span><span style="color:#ebcb8b;">Jido</span><span>.</span><span style="color:#ebcb8b;">Agent</span><span>, </span><span style="color:#d08770;">name: </span><span>&quot;</span><span style="color:#a3be8c;">jury_coordinator_agent</span><span>&quot;
+</span><span>
+</span><span>  agent </span><span style="color:#b48ead;">do
+</span><span>    schema(
+</span><span>      </span><span style="color:#ebcb8b;">Zoi</span><span>.object(%{
+</span><span style="color:#65737e;">        # Current phase of the deliberation.
+</span><span>        </span><span style="color:#d08770;">status:
+</span><span>          </span><span style="color:#ebcb8b;">Zoi</span><span>.enum([
+</span><span>            </span><span style="color:#a3be8c;">:ready</span><span>,
+</span><span>            </span><span style="color:#a3be8c;">:deliberating</span><span>,
+</span><span>            </span><span style="color:#a3be8c;">:collecting_verdicts</span><span>,
+</span><span>            </span><span style="color:#a3be8c;">:completed
+</span><span>          ])
+</span><span>          |&gt; </span><span style="color:#ebcb8b;">Zoi</span><span>.default(</span><span style="color:#a3be8c;">:ready</span><span>),
+</span><span>
+</span><span style="color:#65737e;">        # Current deliberation cycle, starting at 1.
+</span><span>        </span><span style="color:#d08770;">cycle: </span><span style="color:#ebcb8b;">Zoi</span><span>.integer() |&gt; </span><span style="color:#ebcb8b;">Zoi</span><span>.default(</span><span style="color:#d08770;">1</span><span>),
+</span><span>
+</span><span style="color:#65737e;">        # Maximum number of deliberation cycles.
+</span><span>        </span><span style="color:#d08770;">max_cycles: </span><span style="color:#ebcb8b;">Zoi</span><span>.integer() |&gt; </span><span style="color:#ebcb8b;">Zoi</span><span>.default(</span><span style="color:#d08770;">5</span><span>),
+</span><span>
+</span><span style="color:#65737e;">        # Maximum number of messages each juror can send per cycle.
+</span><span>        </span><span style="color:#d08770;">max_messages_per_agent: </span><span style="color:#ebcb8b;">Zoi</span><span>.integer() |&gt; </span><span style="color:#ebcb8b;">Zoi</span><span>.default(</span><span style="color:#d08770;">10</span><span>),
+</span><span>
+</span><span style="color:#65737e;">        # IDs of the jurors participating in the deliberation.
+</span><span>        </span><span style="color:#d08770;">juror_ids: </span><span style="color:#ebcb8b;">Zoi</span><span>.array(</span><span style="color:#ebcb8b;">Zoi</span><span>.string()) |&gt; </span><span style="color:#ebcb8b;">Zoi</span><span>.default([]),
+</span><span>
+</span><span style="color:#65737e;">        # Number of messages each juror has sent in the current cycle.
+</span><span>        </span><span style="color:#d08770;">message_counts:
+</span><span>          </span><span style="color:#ebcb8b;">Zoi</span><span>.map(</span><span style="color:#ebcb8b;">Zoi</span><span>.string(), </span><span style="color:#ebcb8b;">Zoi</span><span>.integer())
+</span><span>          |&gt; </span><span style="color:#ebcb8b;">Zoi</span><span>.default(%{}),
+</span><span>
+</span><span style="color:#65737e;">        # Complete shared deliberation transcript, in chronological order.
+</span><span>        </span><span style="color:#d08770;">transcript:
+</span><span>          </span><span style="color:#ebcb8b;">Zoi</span><span>.array(</span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Schemas</span><span>.</span><span style="color:#ebcb8b;">TranscriptEntry</span><span>.schema()) |&gt; </span><span style="color:#ebcb8b;">Zoi</span><span>.default([]),
+</span><span>
+</span><span style="color:#65737e;">        # Verdicts submitted by each juror, grouped by cycle.
+</span><span>        </span><span style="color:#d08770;">verdicts:
+</span><span>          </span><span style="color:#ebcb8b;">Zoi</span><span>.map(
+</span><span>            </span><span style="color:#ebcb8b;">Zoi</span><span>.integer(),
+</span><span>            </span><span style="color:#ebcb8b;">Zoi</span><span>.map(
+</span><span>              </span><span style="color:#ebcb8b;">Zoi</span><span>.string(),
+</span><span>              </span><span style="color:#ebcb8b;">Zoi</span><span>.enum([</span><span style="color:#a3be8c;">:guilty</span><span>, </span><span style="color:#a3be8c;">:not_guilty</span><span>, </span><span style="color:#a3be8c;">:undecided</span><span>])
+</span><span>            )
+</span><span>          )
+</span><span>          |&gt; </span><span style="color:#ebcb8b;">Zoi</span><span>.default(%{}),
+</span><span>
+</span><span style="color:#65737e;">        # Final outcome of the deliberation.
+</span><span>        </span><span style="color:#d08770;">outcome:
+</span><span>          </span><span style="color:#ebcb8b;">Zoi</span><span>.enum([
+</span><span>            </span><span style="color:#a3be8c;">:undecided</span><span>,
+</span><span>            </span><span style="color:#a3be8c;">:guilty</span><span>,
+</span><span>            </span><span style="color:#a3be8c;">:not_guilty</span><span>,
+</span><span>            </span><span style="color:#a3be8c;">:hung_jury
+</span><span>          ])
+</span><span>          |&gt; </span><span style="color:#ebcb8b;">Zoi</span><span>.default(</span><span style="color:#a3be8c;">:undecided</span><span>)
+</span><span>      })
+</span><span>    )
+</span><span>  </span><span style="color:#b48ead;">end
+</span></code></pre>
+<pre data-lang="elixir" style="background-color:#2b303b;color:#c0c5ce;" class="language-elixir "><code class="language-elixir" data-lang="elixir"><span style="color:#b48ead;">defmodule </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Schemas</span><span>.</span><span style="color:#ebcb8b;">TranscriptEntry </span><span style="color:#b48ead;">do
+</span><span>  </span><span style="color:#b48ead;">def </span><span style="color:#8fa1b3;">schema </span><span style="color:#b48ead;">do
+</span><span>    </span><span style="color:#ebcb8b;">Zoi</span><span>.object(%{
+</span><span>      </span><span style="color:#d08770;">cycle: </span><span style="color:#ebcb8b;">Zoi</span><span>.integer(),
+</span><span>      </span><span style="color:#d08770;">round: </span><span style="color:#ebcb8b;">Zoi</span><span>.integer(),
+</span><span>      </span><span style="color:#d08770;">juror_id: </span><span style="color:#ebcb8b;">Zoi</span><span>.string(),
+</span><span>      </span><span style="color:#d08770;">message: </span><span style="color:#ebcb8b;">Zoi</span><span>.string()
+</span><span>    })
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span style="color:#b48ead;">end
+</span></code></pre>
+<p>The other agent is the coordinator agent. Its purpose is to maintain the phase of the deliberation, keep track of transcripts, how many times each juror has messaged, etc. As mentioned before in order to not let the deliberation devolve into a free for all, we will have the deliberation done in cycles. Each cycle an maximum amount of messages per agent, where the round keeps track of who spoke in what order during a cycle.</p>
+<p>Next up are the actions, which have a name, a description and schemas for the input and output. These are the pieces that, for the lack of a better word, make actions happen in our domain, such as casting a verdict. The schema part here makes sure that when it comes to executing the action we validate both the input and the output of it.</p>
+<pre data-lang="elixir" style="background-color:#2b303b;color:#c0c5ce;" class="language-elixir "><code class="language-elixir" data-lang="elixir"><span style="color:#b48ead;">defmodule </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Actions</span><span>.</span><span style="color:#ebcb8b;">CastVerdict </span><span style="color:#b48ead;">do
+</span><span>  </span><span style="color:#b48ead;">use </span><span style="color:#ebcb8b;">Jido</span><span>.</span><span style="color:#ebcb8b;">Action</span><span>,
+</span><span>    </span><span style="color:#d08770;">name: </span><span>&quot;</span><span style="color:#a3be8c;">cast_verdict</span><span>&quot;,
+</span><span>    </span><span style="color:#d08770;">description: </span><span>&quot;</span><span style="color:#a3be8c;">Determines a juror&#39;s verdict based on their current beliefs</span><span>&quot;,
+</span><span>    </span><span style="color:#d08770;">schema:
+</span><span>      </span><span style="color:#ebcb8b;">Zoi</span><span>.object(%{
+</span><span>        </span><span style="color:#d08770;">juror: </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Schemas</span><span>.</span><span style="color:#ebcb8b;">JurorSchema</span><span>.schema(),
+</span><span>        </span><span style="color:#d08770;">juror_id: </span><span style="color:#ebcb8b;">Zoi</span><span>.string(),
+</span><span>        </span><span style="color:#d08770;">transcript: </span><span style="color:#ebcb8b;">Zoi</span><span>.array(</span><span style="color:#ebcb8b;">Zoi</span><span>.any())
+</span><span>      }),
+</span><span>    </span><span style="color:#d08770;">output_schema:
+</span><span>      </span><span style="color:#ebcb8b;">Zoi</span><span>.object(%{
+</span><span>        </span><span style="color:#d08770;">verdict: </span><span style="color:#ebcb8b;">Zoi</span><span>.enum([</span><span style="color:#a3be8c;">:guilty</span><span>, </span><span style="color:#a3be8c;">:not_guilty</span><span>, </span><span style="color:#a3be8c;">:undecided</span><span>]),
+</span><span>        </span><span style="color:#d08770;">fallback_reason: </span><span style="color:#ebcb8b;">Zoi</span><span>.string() |&gt; </span><span style="color:#ebcb8b;">Zoi</span><span>.optional()
+</span><span>      })
+</span><span>
+</span><span>  @</span><span style="color:#bf616a;">impl </span><span style="color:#d08770;">true
+</span><span>  </span><span style="color:#b48ead;">def </span><span style="color:#8fa1b3;">run</span><span>(params, context) </span><span style="color:#b48ead;">do
+</span><span>    client = </span><span style="color:#ebcb8b;">Map</span><span>.get(context, </span><span style="color:#a3be8c;">:llm_client</span><span>) || </span><span style="color:#ebcb8b;">ReqLLM
+</span><span>
+</span><span>    </span><span style="color:#b48ead;">case </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">LLM</span><span>.generate_text(
+</span><span>           prompt(params),
+</span><span>           [</span><span style="color:#d08770;">max_tokens: 8</span><span>],
+</span><span>           client
+</span><span>         ) </span><span style="color:#b48ead;">do
+</span><span>      {</span><span style="color:#a3be8c;">:ok</span><span>, response} -&gt;
+</span><span>        </span><span style="color:#b48ead;">case </span><span style="color:#ebcb8b;">ReqLLM</span><span>.</span><span style="color:#ebcb8b;">Response</span><span>.text(response) </span><span style="color:#b48ead;">do
+</span><span>          text when is_binary(text) -&gt;
+</span><span>            </span><span style="color:#b48ead;">case</span><span> parse_verdict(text) </span><span style="color:#b48ead;">do
+</span><span>              {</span><span style="color:#a3be8c;">:ok</span><span>, result} -&gt;
+</span><span>                {</span><span style="color:#a3be8c;">:ok</span><span>, result}
+</span><span>
+</span><span>              {</span><span style="color:#a3be8c;">:error</span><span>, reason} -&gt;
+</span><span>                fallback(reason)
+</span><span>            </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>          </span><span style="color:#d08770;">nil </span><span>-&gt;
+</span><span>            fallback(&quot;</span><span style="color:#a3be8c;">LLM response did not contain a verdict</span><span>&quot;)
+</span><span>
+</span><span>          other -&gt;
+</span><span>            fallback({</span><span style="color:#a3be8c;">:invalid_verdict_response</span><span>, other})
+</span><span>        </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>      {</span><span style="color:#a3be8c;">:error</span><span>, reason} -&gt;
+</span><span>        fallback(reason)
+</span><span>    </span><span style="color:#b48ead;">end
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">prompt</span><span>(%{</span><span style="color:#d08770;">juror:</span><span> juror, </span><span style="color:#d08770;">juror_id:</span><span> juror_id, </span><span style="color:#d08770;">transcript:</span><span> transcript}) </span><span style="color:#b48ead;">do
+</span><span>    contributions = </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Prompt</span><span>.format_contributions(transcript)
+</span><span>
+</span><span>    &quot;&quot;&quot;
+</span><span style="color:#a3be8c;">    You are juror #{</span><span>juror_id}</span><span style="color:#a3be8c;"> in a jury deliberating a criminal case.
+</span><span style="color:#a3be8c;">    Stay consistent with the juror&#39;s character, background, and beliefs.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    Background: #{</span><span>juror.background}
+</span><span style="color:#a3be8c;">    Personality: #{</span><span>juror.personality}
+</span><span style="color:#a3be8c;">    Values: #{</span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Prompt</span><span>.format_list(juror.values)}
+</span><span style="color:#a3be8c;">    Motivations: #{</span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Prompt</span><span>.format_list(juror.motivations)}
+</span><span style="color:#a3be8c;">    Current beliefs: #{</span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Prompt</span><span>.format_list(juror.beliefs)}
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    Contributions so far:
+</span><span style="color:#a3be8c;">    #{</span><span>contributions}
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    Verdict rules:
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    - Base your verdict on your current beliefs and your assessment of the case as a whole.
+</span><span style="color:#a3be8c;">    - Consider the established evidence and the arguments raised throughout the deliberation.
+</span><span style="color:#a3be8c;">    - Evaluate arguments through your own personality, background, values, motivations, and biases.
+</span><span style="color:#a3be8c;">    - Your verdict should be consistent with your current beliefs. Do not disregard them simply to reach a particular outcome.
+</span><span style="color:#a3be8c;">    - You may have changed your mind during deliberation, but your verdict should reflect your current position, not necessarily your initial one.
+</span><span style="color:#a3be8c;">    - You do not have to agree with other jurors or follow the majority.
+</span><span style="color:#a3be8c;">    - Do not introduce new facts, evidence, or assumptions when deciding your verdict.
+</span><span style="color:#a3be8c;">    - Do not choose a verdict simply because it seems reasonable, impartial, or socially acceptable. Choose the verdict that genuinely reflects your own assessment.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    Choose exactly one verdict label:
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    - guilty: You believe the defendant is guilty.
+</span><span style="color:#a3be8c;">    - not_guilty: You believe the defendant is not guilty.
+</span><span style="color:#a3be8c;">    - undecided: You genuinely cannot reach either conclusion.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    Return only the label, with no explanation.
+</span><span style="color:#a3be8c;">    </span><span>&quot;&quot;&quot;
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">parse_verdict</span><span>(text) </span><span style="color:#b48ead;">do
+</span><span>    </span><span style="color:#b48ead;">case</span><span> text |&gt; </span><span style="color:#ebcb8b;">String</span><span>.trim() |&gt; </span><span style="color:#ebcb8b;">String</span><span>.downcase() </span><span style="color:#b48ead;">do
+</span><span>      &quot;</span><span style="color:#a3be8c;">guilty</span><span>&quot; -&gt; {</span><span style="color:#a3be8c;">:ok</span><span>, %{</span><span style="color:#d08770;">verdict: </span><span style="color:#a3be8c;">:guilty</span><span>}}
+</span><span>      &quot;</span><span style="color:#a3be8c;">not_guilty</span><span>&quot; -&gt; {</span><span style="color:#a3be8c;">:ok</span><span>, %{</span><span style="color:#d08770;">verdict: </span><span style="color:#a3be8c;">:not_guilty</span><span>}}
+</span><span>      &quot;</span><span style="color:#a3be8c;">not guilty</span><span>&quot; -&gt; {</span><span style="color:#a3be8c;">:ok</span><span>, %{</span><span style="color:#d08770;">verdict: </span><span style="color:#a3be8c;">:not_guilty</span><span>}}
+</span><span>      &quot;</span><span style="color:#a3be8c;">undecided</span><span>&quot; -&gt; {</span><span style="color:#a3be8c;">:ok</span><span>, %{</span><span style="color:#d08770;">verdict: </span><span style="color:#a3be8c;">:undecided</span><span>}}
+</span><span>      _ -&gt; {</span><span style="color:#a3be8c;">:error</span><span>, {</span><span style="color:#a3be8c;">:invalid_verdict_response</span><span>, text}}
+</span><span>    </span><span style="color:#b48ead;">end
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">fallback</span><span>(reason) </span><span style="color:#b48ead;">do
+</span><span>    {</span><span style="color:#a3be8c;">:ok</span><span>, %{</span><span style="color:#d08770;">verdict: </span><span style="color:#a3be8c;">:undecided</span><span>, </span><span style="color:#d08770;">fallback_reason:</span><span> error_message(reason)}}
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">error_message</span><span>(%{</span><span style="color:#d08770;">__exception__: true</span><span>} = error), </span><span style="color:#d08770;">do: </span><span style="color:#ebcb8b;">Exception</span><span>.message(error)
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">error_message</span><span>(reason) when </span><span style="color:#b48ead;">is_binary</span><span>(reason), </span><span style="color:#d08770;">do:</span><span> reason
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">error_message</span><span>(reason) when </span><span style="color:#b48ead;">is_atom</span><span>(reason), </span><span style="color:#d08770;">do: </span><span style="color:#ebcb8b;">Atom</span><span>.to_string(reason)
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">error_message</span><span>(reason), </span><span style="color:#d08770;">do:</span><span> inspect(reason, </span><span style="color:#d08770;">limit: 5</span><span>, </span><span style="color:#d08770;">printable_limit: 300</span><span>)
+</span><span style="color:#b48ead;">end
+</span></code></pre>
+<p>The first action, casting a verdict, uses the internal state of the agent, as well as the transcript, to come to a guilty, not guilty or an undecided verdict. This is done through utilizing a local LLM, where the prompt describes how we would like the LLM to make the verdict. The verdict utilized both the internal state of the agent, as well as the transcript, to come to a decision. We even have a small function in there to try to parse the decision in the right format. If something goes wrong with casting of the vote, it is interpreted as undecided.</p>
+<p>The next action is about conversing, which also utilizes an LLM.</p>
+<pre data-lang="elixir" style="background-color:#2b303b;color:#c0c5ce;" class="language-elixir "><code class="language-elixir" data-lang="elixir"><span style="color:#b48ead;">defmodule </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Actions</span><span>.</span><span style="color:#ebcb8b;">Converse </span><span style="color:#b48ead;">do
+</span><span>  </span><span style="color:#b48ead;">use </span><span style="color:#ebcb8b;">Jido</span><span>.</span><span style="color:#ebcb8b;">Action</span><span>,
+</span><span>    </span><span style="color:#d08770;">name: </span><span>&quot;</span><span style="color:#a3be8c;">converse</span><span>&quot;,
+</span><span>    </span><span style="color:#d08770;">description:
+</span><span>      &quot;</span><span style="color:#a3be8c;">Decides whether a juror has something to contribute and generates their message</span><span>&quot;,
+</span><span>    </span><span style="color:#d08770;">schema:
+</span><span>      </span><span style="color:#ebcb8b;">Zoi</span><span>.object(%{
+</span><span>        </span><span style="color:#d08770;">juror: </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Schemas</span><span>.</span><span style="color:#ebcb8b;">JurorSchema</span><span>.schema(),
+</span><span>        </span><span style="color:#d08770;">juror_id: </span><span style="color:#ebcb8b;">Zoi</span><span>.string(),
+</span><span>        </span><span style="color:#d08770;">juror_message_count: </span><span style="color:#ebcb8b;">Zoi</span><span>.integer(),
+</span><span>        </span><span style="color:#d08770;">max_messages_per_juror: </span><span style="color:#ebcb8b;">Zoi</span><span>.integer(),
+</span><span>        </span><span style="color:#d08770;">transcript: </span><span style="color:#ebcb8b;">Zoi</span><span>.array(</span><span style="color:#ebcb8b;">Zoi</span><span>.any())
+</span><span>      }),
+</span><span>    </span><span style="color:#d08770;">output_schema:
+</span><span>      </span><span style="color:#ebcb8b;">Zoi</span><span>.object(%{
+</span><span>        </span><span style="color:#d08770;">message: </span><span style="color:#ebcb8b;">Zoi</span><span>.string(),
+</span><span>        </span><span style="color:#d08770;">fallback_reason: </span><span style="color:#ebcb8b;">Zoi</span><span>.string() |&gt; </span><span style="color:#ebcb8b;">Zoi</span><span>.optional()
+</span><span>      })
+</span><span>
+</span><span>  @</span><span style="color:#bf616a;">impl </span><span style="color:#d08770;">true
+</span><span>  </span><span style="color:#b48ead;">def </span><span style="color:#8fa1b3;">run</span><span>(params, context) </span><span style="color:#b48ead;">do
+</span><span>    client = </span><span style="color:#ebcb8b;">Map</span><span>.get(context, </span><span style="color:#a3be8c;">:llm_client</span><span>) || </span><span style="color:#ebcb8b;">ReqLLM
+</span><span>
+</span><span>    </span><span style="color:#b48ead;">case </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">LLM</span><span>.generate_text(
+</span><span>           prompt(params),
+</span><span>           [</span><span style="color:#d08770;">max_tokens: 400</span><span>],
+</span><span>           client
+</span><span>         ) </span><span style="color:#b48ead;">do
+</span><span>      {</span><span style="color:#a3be8c;">:ok</span><span>, response} -&gt;
+</span><span>        </span><span style="color:#b48ead;">case </span><span style="color:#ebcb8b;">ReqLLM</span><span>.</span><span style="color:#ebcb8b;">Response</span><span>.text(response) </span><span style="color:#b48ead;">do
+</span><span>          message when is_binary(message) -&gt;
+</span><span>            {</span><span style="color:#a3be8c;">:ok</span><span>, %{</span><span style="color:#d08770;">message: </span><span style="color:#ebcb8b;">String</span><span>.trim(message)}}
+</span><span>
+</span><span>          </span><span style="color:#d08770;">nil </span><span>-&gt;
+</span><span>            fallback(&quot;</span><span style="color:#a3be8c;">LLM response did not contain text</span><span>&quot;)
+</span><span>
+</span><span>          other -&gt;
+</span><span>            fallback({</span><span style="color:#a3be8c;">:invalid_text_response</span><span>, other})
+</span><span>        </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>      {</span><span style="color:#a3be8c;">:error</span><span>, reason} -&gt;
+</span><span>        fallback(reason)
+</span><span>    </span><span style="color:#b48ead;">end
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">prompt</span><span>(%{
+</span><span>         </span><span style="color:#d08770;">juror:</span><span> juror,
+</span><span>         </span><span style="color:#d08770;">juror_id:</span><span> juror_id,
+</span><span>         </span><span style="color:#d08770;">juror_message_count:</span><span> count,
+</span><span>         </span><span style="color:#d08770;">max_messages_per_juror:</span><span> max_messages,
+</span><span>         </span><span style="color:#d08770;">transcript:</span><span> transcript
+</span><span>       }) </span><span style="color:#b48ead;">do
+</span><span>    contributions = </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Prompt</span><span>.format_contributions(transcript)
+</span><span>
+</span><span>    &quot;&quot;&quot;
+</span><span style="color:#a3be8c;">    You are juror #{</span><span>juror_id}</span><span style="color:#a3be8c;"> in a jury deliberating a criminal case.
+</span><span style="color:#a3be8c;">    Stay consistent with your character and consider the discussion so far.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    Background: #{</span><span>juror.background}
+</span><span style="color:#a3be8c;">    Personality: #{</span><span>juror.personality}
+</span><span style="color:#a3be8c;">    Values: #{</span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Prompt</span><span>.format_list(juror.values)}
+</span><span style="color:#a3be8c;">    Motivations: #{</span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Prompt</span><span>.format_list(juror.motivations)}
+</span><span style="color:#a3be8c;">    Current beliefs: #{</span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Prompt</span><span>.format_list(juror.beliefs)}
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    Contributions so far:
+</span><span style="color:#a3be8c;">    #{</span><span>contributions}
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    Knowledge and reasoning rules:
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    - The underlying facts of the case are fixed. Never change, contradict, or invent factual details about what happened.
+</span><span style="color:#a3be8c;">    - Preserve established details such as the number of people involved, events, locations, objects, timelines, and witness statements.
+</span><span style="color:#a3be8c;">    - Your knowledge of the case comes from the established case information and the deliberation transcript.
+</span><span style="color:#a3be8c;">    - You may freely interpret, question, speculate about, and draw conclusions from established facts.
+</span><span style="color:#a3be8c;">    - You may make assumptions about people&#39;s possible motivations, intentions, emotions, and behaviour, even when these are not established facts.
+</span><span style="color:#a3be8c;">    - Your assumptions and interpretations should reflect your own personality, background, values, motivations, and biases.
+</span><span style="color:#a3be8c;">    - You may be suspicious, prejudiced, overly trusting, emotional, cynical, or jump to conclusions, just as a real person might.
+</span><span style="color:#a3be8c;">    - Speculation is allowed, but do not present speculation as established fact.
+</span><span style="color:#a3be8c;">    - Never turn your own assumptions, another juror&#39;s speculation, or a plausible scenario into a new fact about the case.
+</span><span style="color:#a3be8c;">    - You may challenge other jurors, question their reasoning, disagree with their interpretations, or reconsider your own beliefs.
+</span><span style="color:#a3be8c;">    - You do not have to agree with the majority. Maintain your own convictions unless the discussion gives you a reason to reconsider them.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    Your contribution:
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    You have made #{</span><span>count}</span><span style="color:#a3be8c;"> of at most #{</span><span>max_messages}</span><span style="color:#a3be8c;"> contributions this cycle.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    Give one concise, in-character contribution that meaningfully responds to or advances the discussion.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    You do not need to introduce something new in every contribution. You may agree, disagree, question, speculate, defend your position, or change your mind.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    If you have nothing useful to add, return an empty response.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    Return only the juror&#39;s spoken words.
+</span><span style="color:#a3be8c;">    </span><span>&quot;&quot;&quot;
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">fallback</span><span>(reason) </span><span style="color:#b48ead;">do
+</span><span>    {</span><span style="color:#a3be8c;">:ok</span><span>, %{</span><span style="color:#d08770;">message: </span><span>&quot;&quot;, </span><span style="color:#d08770;">fallback_reason:</span><span> error_message(reason)}}
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">error_message</span><span>(%{</span><span style="color:#d08770;">__exception__: true</span><span>} = error), </span><span style="color:#d08770;">do: </span><span style="color:#ebcb8b;">Exception</span><span>.message(error)
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">error_message</span><span>(reason) when </span><span style="color:#b48ead;">is_binary</span><span>(reason), </span><span style="color:#d08770;">do:</span><span> reason
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">error_message</span><span>(reason) when </span><span style="color:#b48ead;">is_atom</span><span>(reason), </span><span style="color:#d08770;">do: </span><span style="color:#ebcb8b;">Atom</span><span>.to_string(reason)
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">error_message</span><span>(reason), </span><span style="color:#d08770;">do:</span><span> inspect(reason, </span><span style="color:#d08770;">limit: 5</span><span>, </span><span style="color:#d08770;">printable_limit: 300</span><span>)
+</span><span style="color:#b48ead;">end
+</span></code></pre>
+<p>Here, what an agent says is very much dependent on its internal personality and beliefs, but also what has transpired in the transcript. The agent is also aware of the number of contributions it can make. </p>
+<p>The final action is for updating beliefs based on the transcript.</p>
+<pre data-lang="elixir" style="background-color:#2b303b;color:#c0c5ce;" class="language-elixir "><code class="language-elixir" data-lang="elixir"><span style="color:#b48ead;">defmodule </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Actions</span><span>.</span><span style="color:#ebcb8b;">UpdateBeliefs </span><span style="color:#b48ead;">do
+</span><span>  @</span><span style="color:#bf616a;">beliefs_schema </span><span style="color:#ebcb8b;">Zoi</span><span>.object(%{
+</span><span>                    </span><span style="color:#d08770;">beliefs: </span><span style="color:#ebcb8b;">Zoi</span><span>.array(</span><span style="color:#ebcb8b;">Zoi</span><span>.string()),
+</span><span style="color:#65737e;">                    # Present only when the action retained the juror&#39;s prior beliefs.
+</span><span>                    </span><span style="color:#d08770;">fallback_reason: </span><span style="color:#ebcb8b;">Zoi</span><span>.string() |&gt; </span><span style="color:#ebcb8b;">Zoi</span><span>.optional()
+</span><span>                  })
+</span><span>
+</span><span style="color:#65737e;">  # JSON Schema passed to ReqLLM to constrain the model&#39;s structured response.
+</span><span>  @</span><span style="color:#bf616a;">llm_beliefs_schema</span><span> %{
+</span><span>    &quot;</span><span style="color:#a3be8c;">type</span><span>&quot; =&gt; &quot;</span><span style="color:#a3be8c;">object</span><span>&quot;,
+</span><span>    &quot;</span><span style="color:#a3be8c;">properties</span><span>&quot; =&gt; %{
+</span><span>      &quot;</span><span style="color:#a3be8c;">beliefs</span><span>&quot; =&gt; %{
+</span><span>        &quot;</span><span style="color:#a3be8c;">type</span><span>&quot; =&gt; &quot;</span><span style="color:#a3be8c;">array</span><span>&quot;,
+</span><span>        &quot;</span><span style="color:#a3be8c;">items</span><span>&quot; =&gt; %{&quot;</span><span style="color:#a3be8c;">type</span><span>&quot; =&gt; &quot;</span><span style="color:#a3be8c;">string</span><span>&quot;}
+</span><span>      }
+</span><span>    },
+</span><span>    &quot;</span><span style="color:#a3be8c;">required</span><span>&quot; =&gt; [&quot;</span><span style="color:#a3be8c;">beliefs</span><span>&quot;],
+</span><span>    &quot;</span><span style="color:#a3be8c;">additionalProperties</span><span>&quot; =&gt; </span><span style="color:#d08770;">false
+</span><span>  }
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">use </span><span style="color:#ebcb8b;">Jido</span><span>.</span><span style="color:#ebcb8b;">Action</span><span>,
+</span><span>    </span><span style="color:#d08770;">name: </span><span>&quot;</span><span style="color:#a3be8c;">update_beliefs</span><span>&quot;,
+</span><span>    </span><span style="color:#d08770;">description: </span><span>&quot;</span><span style="color:#a3be8c;">Updates a juror&#39;s beliefs based on the deliberation transcript</span><span>&quot;,
+</span><span>    </span><span style="color:#d08770;">schema:
+</span><span>      </span><span style="color:#ebcb8b;">Zoi</span><span>.object(%{
+</span><span>        </span><span style="color:#d08770;">juror: </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Schemas</span><span>.</span><span style="color:#ebcb8b;">JurorSchema</span><span>.schema(),
+</span><span>        </span><span style="color:#d08770;">juror_id: </span><span style="color:#ebcb8b;">Zoi</span><span>.string(),
+</span><span>        </span><span style="color:#d08770;">transcript: </span><span style="color:#ebcb8b;">Zoi</span><span>.array(</span><span style="color:#ebcb8b;">Zoi</span><span>.any())
+</span><span>      }),
+</span><span>    </span><span style="color:#d08770;">output_schema: </span><span>@</span><span style="color:#bf616a;">beliefs_schema
+</span><span>
+</span><span>  @</span><span style="color:#bf616a;">impl </span><span style="color:#d08770;">true
+</span><span>  </span><span style="color:#b48ead;">def </span><span style="color:#8fa1b3;">run</span><span>(%{</span><span style="color:#d08770;">juror:</span><span> juror} = params, context) </span><span style="color:#b48ead;">do
+</span><span>    client = </span><span style="color:#ebcb8b;">Map</span><span>.get(context, </span><span style="color:#a3be8c;">:llm_client</span><span>) || </span><span style="color:#ebcb8b;">ReqLLM
+</span><span>
+</span><span>    </span><span style="color:#b48ead;">case </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">LLM</span><span>.generate_object(
+</span><span>           prompt(params),
+</span><span>           @</span><span style="color:#bf616a;">llm_beliefs_schema</span><span>,
+</span><span>           [</span><span style="color:#d08770;">max_tokens: 400</span><span>, </span><span style="color:#d08770;">output_validation: </span><span style="color:#a3be8c;">:strict</span><span>],
+</span><span>           client
+</span><span>         ) </span><span style="color:#b48ead;">do
+</span><span>      {</span><span style="color:#a3be8c;">:ok</span><span>, response} -&gt;
+</span><span>        </span><span style="color:#b48ead;">case</span><span> response |&gt; </span><span style="color:#ebcb8b;">ReqLLM</span><span>.</span><span style="color:#ebcb8b;">Response</span><span>.object() |&gt; extract_beliefs() </span><span style="color:#b48ead;">do
+</span><span>          {</span><span style="color:#a3be8c;">:ok</span><span>, result} -&gt;
+</span><span>            {</span><span style="color:#a3be8c;">:ok</span><span>, result}
+</span><span>
+</span><span>          {</span><span style="color:#a3be8c;">:error</span><span>, reason} -&gt;
+</span><span>            fallback(juror, reason)
+</span><span>        </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>      {</span><span style="color:#a3be8c;">:error</span><span>, reason} -&gt;
+</span><span>        fallback(juror, reason)
+</span><span>    </span><span style="color:#b48ead;">end
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">prompt</span><span>(%{</span><span style="color:#d08770;">juror:</span><span> juror, </span><span style="color:#d08770;">juror_id:</span><span> juror_id, </span><span style="color:#d08770;">transcript:</span><span> transcript}) </span><span style="color:#b48ead;">do
+</span><span>    contributions = </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Prompt</span><span>.format_contributions(transcript)
+</span><span>
+</span><span>    &quot;&quot;&quot;
+</span><span style="color:#a3be8c;">    You are juror #{</span><span>juror_id}</span><span style="color:#a3be8c;"> in a jury deliberating a criminal case.
+</span><span style="color:#a3be8c;">    Stay consistent with the juror&#39;s character, background, and existing beliefs.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    Background: #{</span><span>juror.background}
+</span><span style="color:#a3be8c;">    Personality: #{</span><span>juror.personality}
+</span><span style="color:#a3be8c;">    Values: #{</span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Prompt</span><span>.format_list(juror.values)}
+</span><span style="color:#a3be8c;">    Motivations: #{</span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Prompt</span><span>.format_list(juror.motivations)}
+</span><span style="color:#a3be8c;">    Current beliefs: #{</span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Prompt</span><span>.format_list(juror.beliefs)}
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    Contributions so far:
+</span><span style="color:#a3be8c;">    #{</span><span>contributions}
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    Belief update rules:
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    - Update your beliefs based on the discussion and the information presented in the transcript.
+</span><span style="color:#a3be8c;">    - Your reasoning and conclusions must be consistent with your background, personality, values, motivations, and existing beliefs.
+</span><span style="color:#a3be8c;">    - You may develop new beliefs when they follow logically from established case information or the discussion.
+</span><span style="color:#a3be8c;">    - You may reconsider, strengthen, weaken, revise, or abandon existing beliefs when you have a reason to do so.
+</span><span style="color:#a3be8c;">    - Your personal biases, assumptions, prejudices, and emotional reactions may influence how you interpret the evidence and other jurors&#39; arguments.
+</span><span style="color:#a3be8c;">    - You may draw speculative conclusions about people&#39;s motivations, intentions, emotions, and behaviour, provided these remain interpretations rather than established facts.
+</span><span style="color:#a3be8c;">    - Do not invent case facts, evidence, events, witness statements, or details that are not established in the case information or transcript.
+</span><span style="color:#a3be8c;">    - Do not adopt another juror&#39;s speculation as fact simply because they expressed it. Evaluate it through your own perspective.
+</span><span style="color:#a3be8c;">    - Do not add beliefs simply to make the list longer or to reflect every point raised in the discussion.
+</span><span style="color:#a3be8c;">    - You are not required to change your beliefs after every discussion. Retain beliefs that remain convincing to you.
+</span><span style="color:#a3be8c;">    - Your beliefs should represent what you genuinely think, not what you think a reasonable or impartial juror ought to believe.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    Return the complete updated list of your beliefs in the `beliefs` field of the JSON object.
+</span><span style="color:#a3be8c;">    Preserve beliefs that remain supported, revise beliefs when the discussion gives you a reason to change your view, and add only beliefs that meaningfully follow from your reasoning.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">    Return only the JSON object.
+</span><span style="color:#a3be8c;">    </span><span>&quot;&quot;&quot;
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">extract_beliefs</span><span>(%{</span><span style="color:#d08770;">beliefs:</span><span> beliefs}) when </span><span style="color:#b48ead;">is_list</span><span>(beliefs),
+</span><span>    </span><span style="color:#d08770;">do: </span><span>{</span><span style="color:#a3be8c;">:ok</span><span>, %{</span><span style="color:#d08770;">beliefs:</span><span> beliefs}}
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">extract_beliefs</span><span>(%{&quot;</span><span style="color:#a3be8c;">beliefs</span><span>&quot; =&gt; beliefs}) when </span><span style="color:#b48ead;">is_list</span><span>(beliefs),
+</span><span>    </span><span style="color:#d08770;">do: </span><span>{</span><span style="color:#a3be8c;">:ok</span><span>, %{</span><span style="color:#d08770;">beliefs:</span><span> beliefs}}
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">extract_beliefs</span><span>(object),
+</span><span>    </span><span style="color:#d08770;">do: </span><span>{</span><span style="color:#a3be8c;">:error</span><span>, {</span><span style="color:#a3be8c;">:invalid_beliefs_response</span><span>, object}}
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">fallback</span><span>(juror, reason) </span><span style="color:#b48ead;">do
+</span><span>    {</span><span style="color:#a3be8c;">:ok</span><span>, %{</span><span style="color:#d08770;">beliefs:</span><span> juror.beliefs, </span><span style="color:#d08770;">fallback_reason:</span><span> error_message(reason)}}
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">error_message</span><span>(%{</span><span style="color:#d08770;">__exception__: true</span><span>} = error), </span><span style="color:#d08770;">do: </span><span style="color:#ebcb8b;">Exception</span><span>.message(error)
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">error_message</span><span>(reason) when </span><span style="color:#b48ead;">is_binary</span><span>(reason), </span><span style="color:#d08770;">do:</span><span> reason
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">error_message</span><span>(reason) when </span><span style="color:#b48ead;">is_atom</span><span>(reason), </span><span style="color:#d08770;">do: </span><span style="color:#ebcb8b;">Atom</span><span>.to_string(reason)
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">error_message</span><span>(reason), </span><span style="color:#d08770;">do:</span><span> inspect(reason, </span><span style="color:#d08770;">limit: 5</span><span>, </span><span style="color:#d08770;">printable_limit: 300</span><span>)
+</span><span style="color:#b48ead;">end
+</span></code></pre>
+<p>Again similar to the other actions in its design but its purpose is to update the agents' beliefs after some new information in the transcript. </p>
+<p>The final piece of the puzzle is the deliberation module that sets everything up and runs the cycles until a verdict is reached (or we run out of cycles).</p>
+<pre data-lang="elixir" style="background-color:#2b303b;color:#c0c5ce;" class="language-elixir "><code class="language-elixir" data-lang="elixir"><span style="color:#b48ead;">defmodule </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Deliberation </span><span style="color:#b48ead;">do
+</span><span>  </span><span style="color:#b48ead;">alias </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Agents</span><span>.</span><span style="color:#ebcb8b;">JurorAgent
+</span><span>  </span><span style="color:#b48ead;">alias </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Agents</span><span>.</span><span style="color:#ebcb8b;">JuryCoordinatorAgent
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">alias </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Actions</span><span>.</span><span style="color:#ebcb8b;">Converse
+</span><span>  </span><span style="color:#b48ead;">alias </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Actions</span><span>.</span><span style="color:#ebcb8b;">UpdateBeliefs
+</span><span>  </span><span style="color:#b48ead;">alias </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Actions</span><span>.</span><span style="color:#ebcb8b;">CastVerdict
+</span><span>
+</span><span>  </span><span style="color:#65737e;">@doc &quot;&quot;&quot;
+</span><span style="color:#65737e;">  Runs a complete jury deliberation.
+</span><span style="color:#65737e;">
+</span><span style="color:#65737e;">  Jurors are supplied as a list of {id, state} tuples.
+</span><span style="color:#65737e;">
+</span><span style="color:#65737e;">  Options:
+</span><span style="color:#65737e;">    - max_cycles
+</span><span style="color:#65737e;">    - max_messages_per_agent
+</span><span style="color:#65737e;">    - initial_transcript
+</span><span style="color:#65737e;">    - llm_client
+</span><span style="color:#65737e;">
+</span><span style="color:#65737e;">  Conversation failures skip that contribution. Update-belief failures preserve
+</span><span style="color:#65737e;">  the juror&#39;s prior beliefs. Verdict failures are recorded as `:undecided`. All
+</span><span style="color:#65737e;">  three are returned in the result&#39;s `:errors` list; failures are not added to
+</span><span style="color:#65737e;">  the transcript.
+</span><span style="color:#65737e;">  &quot;&quot;&quot;
+</span><span>  </span><span style="color:#b48ead;">def </span><span style="color:#8fa1b3;">run</span><span>(juror_specs, opts \\ []) </span><span style="color:#b48ead;">do
+</span><span>    llm_client = </span><span style="color:#ebcb8b;">Keyword</span><span>.get(opts, </span><span style="color:#a3be8c;">:llm_client</span><span>, </span><span style="color:#ebcb8b;">ReqLLM</span><span>)
+</span><span>    {jurors, coordinator} = initialize(juror_specs, opts)
+</span><span>
+</span><span>    {jurors, coordinator, errors} = run_cycles(jurors, coordinator, llm_client, [])
+</span><span>
+</span><span>    %{
+</span><span>      </span><span style="color:#d08770;">coordinator:</span><span> coordinator,
+</span><span>      </span><span style="color:#d08770;">jurors:</span><span> jurors,
+</span><span>      </span><span style="color:#d08770;">errors: </span><span style="color:#ebcb8b;">Enum</span><span>.reverse(errors)
+</span><span>    }
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span style="color:#65737e;">  # Prepare the initial state for a deliberation. Keeping defaults, validation,
+</span><span style="color:#65737e;">  # and agent construction together makes this the boundary before the cycle loop.
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">initialize</span><span>(juror_specs, opts) </span><span style="color:#b48ead;">do
+</span><span style="color:#65737e;">    # Resolve optional limits and transcript before constructing any agents.
+</span><span>    max_cycles = </span><span style="color:#ebcb8b;">Keyword</span><span>.get(opts, </span><span style="color:#a3be8c;">:max_cycles</span><span>, </span><span style="color:#d08770;">5</span><span>)
+</span><span>    max_messages = </span><span style="color:#ebcb8b;">Keyword</span><span>.get(opts, </span><span style="color:#a3be8c;">:max_messages_per_agent</span><span>, </span><span style="color:#d08770;">10</span><span>)
+</span><span>    initial_transcript = </span><span style="color:#ebcb8b;">Keyword</span><span>.get(opts, </span><span style="color:#a3be8c;">:initial_transcript</span><span>, [])
+</span><span>
+</span><span style="color:#65737e;">    # A deliberation needs jurors and at least one cycle. A zero message limit
+</span><span style="color:#65737e;">    # is allowed; it means the jurors proceed directly to casting verdicts.
+</span><span>    </span><span style="color:#b48ead;">if</span><span> juror_specs == [] </span><span style="color:#b48ead;">do
+</span><span>      </span><span style="color:#b48ead;">raise </span><span style="color:#ebcb8b;">ArgumentError</span><span>, &quot;</span><span style="color:#a3be8c;">at least one juror is required</span><span>&quot;
+</span><span>    </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>    </span><span style="color:#b48ead;">if</span><span> max_cycles &lt; </span><span style="color:#d08770;">1 </span><span>or max_messages &lt; </span><span style="color:#d08770;">0 </span><span style="color:#b48ead;">do
+</span><span>      </span><span style="color:#b48ead;">raise </span><span style="color:#ebcb8b;">ArgumentError</span><span>, &quot;</span><span style="color:#a3be8c;">invalid deliberation limits</span><span>&quot;
+</span><span>    </span><span style="color:#b48ead;">end
+</span><span>
+</span><span style="color:#65737e;">    # Instantiate each juror from its caller-provided ID and initial state.
+</span><span>    jurors =
+</span><span>      </span><span style="color:#ebcb8b;">Map</span><span>.new(juror_specs, </span><span style="color:#b48ead;">fn </span><span>{id, state} -&gt;
+</span><span>        juror =
+</span><span>          </span><span style="color:#ebcb8b;">JurorAgent</span><span>.instantiate!(
+</span><span>            </span><span style="color:#d08770;">id:</span><span> id,
+</span><span>            </span><span style="color:#d08770;">state:</span><span> state
+</span><span>          )
+</span><span>
+</span><span>        {id, juror}
+</span><span>      </span><span style="color:#b48ead;">end</span><span>)
+</span><span>
+</span><span>    </span><span style="color:#b48ead;">if</span><span> map_size(jurors) != length(juror_specs) </span><span style="color:#b48ead;">do
+</span><span>      </span><span style="color:#b48ead;">raise </span><span style="color:#ebcb8b;">ArgumentError</span><span>, &quot;</span><span style="color:#a3be8c;">juror IDs must be unique</span><span>&quot;
+</span><span>    </span><span style="color:#b48ead;">end
+</span><span>
+</span><span style="color:#65737e;">    # The coordinator owns shared deliberation state: cycle progress, per-cycle
+</span><span style="color:#65737e;">    # message counts, transcript, and the verdicts collected in each cycle.
+</span><span>    juror_ids = </span><span style="color:#ebcb8b;">Map</span><span>.keys(jurors)
+</span><span>
+</span><span>    coordinator =
+</span><span>      </span><span style="color:#ebcb8b;">JuryCoordinatorAgent</span><span>.instantiate!(
+</span><span>        </span><span style="color:#d08770;">id: </span><span>&quot;</span><span style="color:#a3be8c;">jury-coordinator</span><span>&quot;,
+</span><span>        </span><span style="color:#d08770;">state:</span><span> %{
+</span><span>          </span><span style="color:#d08770;">cycle: 1</span><span>,
+</span><span>          </span><span style="color:#d08770;">max_cycles:</span><span> max_cycles,
+</span><span>          </span><span style="color:#d08770;">max_messages_per_agent:</span><span> max_messages,
+</span><span>          </span><span style="color:#d08770;">juror_ids:</span><span> juror_ids,
+</span><span>          </span><span style="color:#d08770;">message_counts: </span><span style="color:#ebcb8b;">Map</span><span>.new(juror_ids, &amp;{&amp;</span><span style="color:#d08770;">1</span><span>, </span><span style="color:#d08770;">0</span><span>}),
+</span><span>          </span><span style="color:#d08770;">transcript:</span><span> initial_transcript
+</span><span>        }
+</span><span>      )
+</span><span>
+</span><span>    {jurors, coordinator}
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span style="color:#65737e;">  # -- Deliberation cycles --------------------------------------------
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">run_cycles</span><span>(jurors, coordinator, llm_client, errors) </span><span style="color:#b48ead;">do
+</span><span>    coordinator = start_cycle(coordinator)
+</span><span>
+</span><span>    {jurors, coordinator, errors} =
+</span><span>      run_contribution_rounds(jurors, coordinator, </span><span style="color:#d08770;">1</span><span>, llm_client, errors)
+</span><span>
+</span><span>    coordinator =
+</span><span>      set_agent!(coordinator, %{</span><span style="color:#d08770;">status: </span><span style="color:#a3be8c;">:collecting_verdicts</span><span>})
+</span><span>
+</span><span>    {coordinator, votes, errors} =
+</span><span>      collect_verdicts(jurors, coordinator, llm_client, errors)
+</span><span>
+</span><span>    </span><span style="color:#b48ead;">case</span><span> consensus(votes) </span><span style="color:#b48ead;">do
+</span><span>      {</span><span style="color:#a3be8c;">:consensus</span><span>, outcome} -&gt;
+</span><span>        {jurors, complete(coordinator, outcome), errors}
+</span><span>
+</span><span>      </span><span style="color:#a3be8c;">:no_consensus </span><span>-&gt;
+</span><span>        </span><span style="color:#b48ead;">if</span><span> coordinator.state.cycle &gt;= coordinator.state.max_cycles </span><span style="color:#b48ead;">do
+</span><span>          {jurors, complete(coordinator, </span><span style="color:#a3be8c;">:hung_jury</span><span>), errors}
+</span><span>        </span><span style="color:#b48ead;">else
+</span><span>          coordinator =
+</span><span>            set_agent!(coordinator, %{
+</span><span>              </span><span style="color:#d08770;">cycle:</span><span> coordinator.state.cycle + </span><span style="color:#d08770;">1</span><span>,
+</span><span>              </span><span style="color:#d08770;">status: </span><span style="color:#a3be8c;">:ready
+</span><span>            })
+</span><span>
+</span><span>          run_cycles(jurors, coordinator, llm_client, errors)
+</span><span>        </span><span style="color:#b48ead;">end
+</span><span>    </span><span style="color:#b48ead;">end
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">start_cycle</span><span>(coordinator) </span><span style="color:#b48ead;">do
+</span><span>    message_counts =
+</span><span>      </span><span style="color:#ebcb8b;">Map</span><span>.new(coordinator.state.juror_ids, &amp;{&amp;</span><span style="color:#d08770;">1</span><span>, </span><span style="color:#d08770;">0</span><span>})
+</span><span>
+</span><span>    set_agent!(coordinator, %{
+</span><span>      </span><span style="color:#d08770;">status: </span><span style="color:#a3be8c;">:deliberating</span><span>,
+</span><span>      </span><span style="color:#d08770;">message_counts:</span><span> message_counts
+</span><span>    })
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">complete</span><span>(coordinator, outcome) </span><span style="color:#b48ead;">do
+</span><span>    set_agent!(coordinator, %{
+</span><span>      </span><span style="color:#d08770;">status: </span><span style="color:#a3be8c;">:completed</span><span>,
+</span><span>      </span><span style="color:#d08770;">outcome:</span><span> outcome
+</span><span>    })
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span style="color:#65737e;">  # -- Contribution rounds --------------------------------------------
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">run_contribution_rounds</span><span>(jurors, coordinator, </span><span style="color:#b48ead;">round</span><span>, llm_client, errors) </span><span style="color:#b48ead;">do
+</span><span>    {jurors, coordinator, contributed?, errors} =
+</span><span>      </span><span style="color:#ebcb8b;">Enum</span><span>.reduce(
+</span><span>        coordinator.state.juror_ids,
+</span><span>        {jurors, coordinator, </span><span style="color:#d08770;">false</span><span>, errors},
+</span><span>        </span><span style="color:#b48ead;">fn</span><span> juror_id, {jurors, coordinator, contributed?, errors} -&gt;
+</span><span>          count = coordinator.state.message_counts[juror_id]
+</span><span>          max_messages = coordinator.state.max_messages_per_agent
+</span><span>
+</span><span>          </span><span style="color:#b48ead;">if</span><span> count &gt;= max_messages </span><span style="color:#b48ead;">do
+</span><span>            {jurors, coordinator, contributed?, errors}
+</span><span>          </span><span style="color:#b48ead;">else
+</span><span>            juror = </span><span style="color:#ebcb8b;">Map</span><span>.fetch!(jurors, juror_id)
+</span><span>
+</span><span>            result =
+</span><span>              execute!(
+</span><span>                </span><span style="color:#ebcb8b;">Converse</span><span>,
+</span><span>                %{
+</span><span>                  </span><span style="color:#d08770;">juror:</span><span> juror.state,
+</span><span>                  </span><span style="color:#d08770;">juror_id:</span><span> juror_id,
+</span><span>                  </span><span style="color:#d08770;">juror_message_count:</span><span> count,
+</span><span>                  </span><span style="color:#d08770;">max_messages_per_juror:</span><span> max_messages,
+</span><span>                  </span><span style="color:#d08770;">transcript:</span><span> coordinator.state.transcript
+</span><span>                },
+</span><span>                llm_client
+</span><span>              )
+</span><span>
+</span><span>            errors =
+</span><span>              </span><span style="color:#b48ead;">case </span><span style="color:#ebcb8b;">Map</span><span>.fetch(result, </span><span style="color:#a3be8c;">:fallback_reason</span><span>) </span><span style="color:#b48ead;">do
+</span><span>                {</span><span style="color:#a3be8c;">:ok</span><span>, reason} -&gt;
+</span><span>                  error = %{
+</span><span>                    </span><span style="color:#d08770;">action: </span><span style="color:#a3be8c;">:converse</span><span>,
+</span><span>                    </span><span style="color:#d08770;">juror_id:</span><span> juror_id,
+</span><span>                    </span><span style="color:#d08770;">cycle:</span><span> coordinator.state.cycle,
+</span><span>                    </span><span style="color:#d08770;">reason:</span><span> reason
+</span><span>                  }
+</span><span>
+</span><span>                  [error | errors]
+</span><span>
+</span><span>                </span><span style="color:#a3be8c;">:error </span><span>-&gt;
+</span><span>                  errors
+</span><span>              </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>            message = result.message
+</span><span>
+</span><span>            </span><span style="color:#b48ead;">if </span><span style="color:#ebcb8b;">String</span><span>.trim(message) == &quot;&quot; </span><span style="color:#b48ead;">do
+</span><span>              {jurors, coordinator, contributed?, errors}
+</span><span>            </span><span style="color:#b48ead;">else
+</span><span>              entry = %{
+</span><span>                </span><span style="color:#d08770;">cycle:</span><span> coordinator.state.cycle,
+</span><span>                </span><span style="color:#d08770;">round:</span><span> round,
+</span><span>                </span><span style="color:#d08770;">juror_id:</span><span> juror_id,
+</span><span>                </span><span style="color:#d08770;">message:</span><span> message
+</span><span>              }
+</span><span>
+</span><span>              transcript =
+</span><span>                coordinator.state.transcript ++ [entry]
+</span><span>
+</span><span>              message_counts =
+</span><span>                </span><span style="color:#ebcb8b;">Map</span><span>.put(
+</span><span>                  coordinator.state.message_counts,
+</span><span>                  juror_id,
+</span><span>                  count + </span><span style="color:#d08770;">1
+</span><span>                )
+</span><span>
+</span><span>              coordinator =
+</span><span>                set_agent!(coordinator, %{
+</span><span>                  </span><span style="color:#d08770;">transcript:</span><span> transcript,
+</span><span>                  </span><span style="color:#d08770;">message_counts:</span><span> message_counts
+</span><span>                })
+</span><span>
+</span><span style="color:#65737e;">              # Every juror receives the same updated transcript.
+</span><span>              {jurors, errors} =
+</span><span>                update_all_beliefs(
+</span><span>                  jurors,
+</span><span>                  transcript,
+</span><span>                  coordinator.state.cycle,
+</span><span>                  llm_client,
+</span><span>                  errors
+</span><span>                )
+</span><span>
+</span><span>              {jurors, coordinator, </span><span style="color:#d08770;">true</span><span>, errors}
+</span><span>            </span><span style="color:#b48ead;">end
+</span><span>          </span><span style="color:#b48ead;">end
+</span><span>        </span><span style="color:#b48ead;">end
+</span><span>      )
+</span><span>
+</span><span>    </span><span style="color:#b48ead;">if</span><span> contributed? and not all_reached_limit?(coordinator) </span><span style="color:#b48ead;">do
+</span><span>      run_contribution_rounds(jurors, coordinator, round + </span><span style="color:#d08770;">1</span><span>, llm_client, errors)
+</span><span>    </span><span style="color:#b48ead;">else
+</span><span>      {jurors, coordinator, errors}
+</span><span>    </span><span style="color:#b48ead;">end
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">all_reached_limit?</span><span>(coordinator) </span><span style="color:#b48ead;">do
+</span><span>    max_messages = coordinator.state.max_messages_per_agent
+</span><span>
+</span><span>    </span><span style="color:#ebcb8b;">Enum</span><span>.all?(
+</span><span>      coordinator.state.juror_ids,
+</span><span>      </span><span style="color:#b48ead;">fn</span><span> id -&gt;
+</span><span>        coordinator.state.message_counts[id] &gt;= max_messages
+</span><span>      </span><span style="color:#b48ead;">end
+</span><span>    )
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span style="color:#65737e;">  # -- Belief updates --------------------------------------------------
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">update_all_beliefs</span><span>(jurors, transcript, cycle, llm_client, errors) </span><span style="color:#b48ead;">do
+</span><span>    </span><span style="color:#ebcb8b;">Enum</span><span>.reduce(jurors, {%{}, errors}, </span><span style="color:#b48ead;">fn </span><span>{id, juror}, {updated_jurors, errors} -&gt;
+</span><span>      result =
+</span><span>        execute!(
+</span><span>          </span><span style="color:#ebcb8b;">UpdateBeliefs</span><span>,
+</span><span>          %{
+</span><span>            </span><span style="color:#d08770;">juror:</span><span> juror.state,
+</span><span>            </span><span style="color:#d08770;">juror_id:</span><span> id,
+</span><span>            </span><span style="color:#d08770;">transcript:</span><span> transcript
+</span><span>          },
+</span><span>          llm_client
+</span><span>        )
+</span><span>
+</span><span>      updated_juror = set_agent!(juror, %{</span><span style="color:#d08770;">beliefs:</span><span> result.beliefs})
+</span><span>
+</span><span>      </span><span style="color:#b48ead;">case </span><span style="color:#ebcb8b;">Map</span><span>.fetch(result, </span><span style="color:#a3be8c;">:fallback_reason</span><span>) </span><span style="color:#b48ead;">do
+</span><span>        {</span><span style="color:#a3be8c;">:ok</span><span>, reason} -&gt;
+</span><span>          error = %{
+</span><span>            </span><span style="color:#d08770;">action: </span><span style="color:#a3be8c;">:update_beliefs</span><span>,
+</span><span>            </span><span style="color:#d08770;">juror_id:</span><span> id,
+</span><span>            </span><span style="color:#d08770;">cycle:</span><span> cycle,
+</span><span>            </span><span style="color:#d08770;">reason:</span><span> reason
+</span><span>          }
+</span><span>
+</span><span>          {</span><span style="color:#ebcb8b;">Map</span><span>.put(updated_jurors, id, updated_juror), [error | errors]}
+</span><span>
+</span><span>        </span><span style="color:#a3be8c;">:error </span><span>-&gt;
+</span><span>          {</span><span style="color:#ebcb8b;">Map</span><span>.put(updated_jurors, id, updated_juror), errors}
+</span><span>      </span><span style="color:#b48ead;">end
+</span><span>    </span><span style="color:#b48ead;">end</span><span>)
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span style="color:#65737e;">  # -- Verdict collection ---------------------------------------------
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">collect_verdicts</span><span>(jurors, coordinator, llm_client, errors) </span><span style="color:#b48ead;">do
+</span><span>    cycle = coordinator.state.cycle
+</span><span>
+</span><span style="color:#65737e;">    # Votes are collected privately. The coordinator is updated only
+</span><span style="color:#65737e;">    # after every juror has submitted their verdict.
+</span><span>    {votes, errors} =
+</span><span>      </span><span style="color:#ebcb8b;">Enum</span><span>.reduce(jurors, {%{}, errors}, </span><span style="color:#b48ead;">fn </span><span>{id, juror}, {votes, errors} -&gt;
+</span><span>        result =
+</span><span>          execute!(
+</span><span>            </span><span style="color:#ebcb8b;">CastVerdict</span><span>,
+</span><span>            %{
+</span><span>              </span><span style="color:#d08770;">juror:</span><span> juror.state,
+</span><span>              </span><span style="color:#d08770;">juror_id:</span><span> id,
+</span><span>              </span><span style="color:#d08770;">transcript:</span><span> coordinator.state.transcript
+</span><span>            },
+</span><span>            llm_client
+</span><span>          )
+</span><span>
+</span><span>        errors =
+</span><span>          </span><span style="color:#b48ead;">case </span><span style="color:#ebcb8b;">Map</span><span>.fetch(result, </span><span style="color:#a3be8c;">:fallback_reason</span><span>) </span><span style="color:#b48ead;">do
+</span><span>            {</span><span style="color:#a3be8c;">:ok</span><span>, reason} -&gt;
+</span><span>              error = %{
+</span><span>                </span><span style="color:#d08770;">action: </span><span style="color:#a3be8c;">:cast_verdict</span><span>,
+</span><span>                </span><span style="color:#d08770;">juror_id:</span><span> id,
+</span><span>                </span><span style="color:#d08770;">cycle:</span><span> cycle,
+</span><span>                </span><span style="color:#d08770;">reason:</span><span> reason
+</span><span>              }
+</span><span>
+</span><span>              [error | errors]
+</span><span>
+</span><span>            </span><span style="color:#a3be8c;">:error </span><span>-&gt;
+</span><span>              errors
+</span><span>          </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>        {</span><span style="color:#ebcb8b;">Map</span><span>.put(votes, id, result.verdict), errors}
+</span><span>      </span><span style="color:#b48ead;">end</span><span>)
+</span><span>
+</span><span>    verdicts =
+</span><span>      </span><span style="color:#ebcb8b;">Map</span><span>.put(
+</span><span>        coordinator.state.verdicts,
+</span><span>        cycle,
+</span><span>        votes
+</span><span>      )
+</span><span>
+</span><span>    coordinator =
+</span><span>      set_agent!(coordinator, %{</span><span style="color:#d08770;">verdicts:</span><span> verdicts})
+</span><span>
+</span><span>    {coordinator, votes, errors}
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">consensus</span><span>(votes) </span><span style="color:#b48ead;">do
+</span><span>    verdicts = </span><span style="color:#ebcb8b;">Map</span><span>.values(votes)
+</span><span>
+</span><span>    </span><span style="color:#b48ead;">cond do
+</span><span>      </span><span style="color:#ebcb8b;">Enum</span><span>.all?(verdicts, &amp;(&amp;</span><span style="color:#d08770;">1 </span><span>== </span><span style="color:#a3be8c;">:guilty</span><span>)) -&gt;
+</span><span>        {</span><span style="color:#a3be8c;">:consensus</span><span>, </span><span style="color:#a3be8c;">:guilty</span><span>}
+</span><span>
+</span><span>      </span><span style="color:#ebcb8b;">Enum</span><span>.all?(verdicts, &amp;(&amp;</span><span style="color:#d08770;">1 </span><span>== </span><span style="color:#a3be8c;">:not_guilty</span><span>)) -&gt;
+</span><span>        {</span><span style="color:#a3be8c;">:consensus</span><span>, </span><span style="color:#a3be8c;">:not_guilty</span><span>}
+</span><span>
+</span><span>      </span><span style="color:#d08770;">true </span><span>-&gt;
+</span><span>        </span><span style="color:#a3be8c;">:no_consensus
+</span><span>    </span><span style="color:#b48ead;">end
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span style="color:#65737e;">  # -- Helpers ---------------------------------------------------------
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">execute!</span><span>(action, params, llm_client) </span><span style="color:#b48ead;">do
+</span><span>    </span><span style="color:#b48ead;">case </span><span style="color:#ebcb8b;">Jido</span><span>.</span><span style="color:#ebcb8b;">Exec</span><span>.run(action, params, %{</span><span style="color:#d08770;">llm_client:</span><span> llm_client}, []) </span><span style="color:#b48ead;">do
+</span><span>      {</span><span style="color:#a3be8c;">:ok</span><span>, result} -&gt;
+</span><span>        result
+</span><span>
+</span><span>      {</span><span style="color:#a3be8c;">:error</span><span>, reason} -&gt;
+</span><span>        </span><span style="color:#b48ead;">raise </span><span>&quot;</span><span style="color:#a3be8c;">Action #{</span><span>inspect(action)}</span><span style="color:#a3be8c;"> failed: #{</span><span>inspect(reason)}&quot;
+</span><span>    </span><span style="color:#b48ead;">end
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">set_agent!</span><span>(agent, attrs) </span><span style="color:#b48ead;">do
+</span><span>    </span><span style="color:#b48ead;">case </span><span style="color:#ebcb8b;">Jido</span><span>.</span><span style="color:#ebcb8b;">Agent</span><span>.set(agent, attrs) </span><span style="color:#b48ead;">do
+</span><span>      {</span><span style="color:#a3be8c;">:ok</span><span>, updated_agent} -&gt;
+</span><span>        updated_agent
+</span><span>
+</span><span>      {</span><span style="color:#a3be8c;">:error</span><span>, reason} -&gt;
+</span><span>        </span><span style="color:#b48ead;">raise </span><span>&quot;</span><span style="color:#a3be8c;">Agent state update failed: #{</span><span>inspect(reason)}&quot;
+</span><span>    </span><span style="color:#b48ead;">end
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span style="color:#b48ead;">end
+</span></code></pre>
+<p>Now that we have the full deliberation cycle we have pretty much went over nearly all the code, aside from some LLM configuration, formatting and the tests. </p>
+<p>Now we need a scenario to run the agents with a court case they can deliberate and discuss. While in practice 12 agents deliberating would be quite heavy on my local setup and the chosen model (qwen3.5:9b running with ollama) we can do a 5-cycle run with 5 jurors instead. Our case for this scenario involves a theft of a painting for which there is a suspect whom the jury needs to decide on to convict or not.</p>
+<p>We set up the jurors and the case scenario in a separate module (the scenario and the juror definitions are both LLM-generated):</p>
+<pre data-lang="elixir" style="background-color:#2b303b;color:#c0c5ce;" class="language-elixir "><code class="language-elixir" data-lang="elixir"><span style="color:#b48ead;">defmodule </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">TwelveJurorPaintingSmall </span><span style="color:#b48ead;">do
+</span><span>  </span><span style="color:#b48ead;">alias </span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">Deliberation
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">def </span><span style="color:#8fa1b3;">run </span><span style="color:#b48ead;">do
+</span><span>    jurors = [
+</span><span>      juror(
+</span><span>        &quot;</span><span style="color:#a3be8c;">juror_1</span><span>&quot;,
+</span><span>        &quot;</span><span style="color:#a3be8c;">A retired police detective who spent thirty years investigating property crimes.</span><span>&quot;,
+</span><span>        &quot;</span><span style="color:#a3be8c;">Methodical, observant, and confident in reading people&#39;s behaviour. Sometimes sees patterns that are not really there.</span><span>&quot;,
+</span><span>        [&quot;</span><span style="color:#a3be8c;">Experience</span><span>&quot;, &quot;</span><span style="color:#a3be8c;">Evidence</span><span>&quot;, &quot;</span><span style="color:#a3be8c;">Public safety</span><span>&quot;],
+</span><span>        [&quot;</span><span style="color:#a3be8c;">Wants to see justice done</span><span>&quot;, &quot;</span><span style="color:#a3be8c;">Takes pride in his investigative instincts</span><span>&quot;],
+</span><span>        [
+</span><span>          &quot;</span><span style="color:#a3be8c;">The access-card record is significant, even if it does not prove who used the card.</span><span>&quot;,
+</span><span>          &quot;</span><span style="color:#a3be8c;">Daniel&#39;s employment dispute gives him a possible motive, but motive alone proves very little.</span><span>&quot;
+</span><span>        ]
+</span><span>      ),
+</span><span>      juror(
+</span><span>        &quot;</span><span style="color:#a3be8c;">juror_2</span><span>&quot;,
+</span><span>        &quot;</span><span style="color:#a3be8c;">A primary school teacher who has little experience with criminal trials.</span><span>&quot;,
+</span><span>        &quot;</span><span style="color:#a3be8c;">Gentle, empathetic, and inclined to give people the benefit of the doubt. Dislikes confrontation.</span><span>&quot;,
+</span><span>        [&quot;</span><span style="color:#a3be8c;">Fairness</span><span>&quot;, &quot;</span><span style="color:#a3be8c;">Compassion</span><span>&quot;, &quot;</span><span style="color:#a3be8c;">Second chances</span><span>&quot;],
+</span><span>        [&quot;</span><span style="color:#a3be8c;">Does not want an innocent person punished</span><span>&quot;, &quot;</span><span style="color:#a3be8c;">Wants everyone to be heard</span><span>&quot;],
+</span><span>        [
+</span><span>          &quot;</span><span style="color:#a3be8c;">The evidence against Daniel does not seem strong enough to convict someone.</span><span>&quot;,
+</span><span>          &quot;</span><span style="color:#a3be8c;">People can make mistakes without being criminals.</span><span>&quot;
+</span><span>        ]
+</span><span>      ),
+</span><span>      juror(
+</span><span>        &quot;</span><span style="color:#a3be8c;">juror_3</span><span>&quot;,
+</span><span>        &quot;</span><span style="color:#a3be8c;">A small business owner who has struggled with employee theft in the past.</span><span>&quot;,
+</span><span>        &quot;</span><span style="color:#a3be8c;">Blunt, suspicious, and practical. Has little patience for excuses and tends to judge people by their actions.</span><span>&quot;,
+</span><span>        [&quot;</span><span style="color:#a3be8c;">Personal responsibility</span><span>&quot;, &quot;</span><span style="color:#a3be8c;">Honesty</span><span>&quot;, &quot;</span><span style="color:#a3be8c;">Loyalty</span><span>&quot;],
+</span><span>        [&quot;</span><span style="color:#a3be8c;">Wants dishonest people held accountable</span><span>&quot;, &quot;</span><span style="color:#a3be8c;">Does not want others to be taken advantage of</span><span>&quot;],
+</span><span>        [
+</span><span>          &quot;</span><span style="color:#a3be8c;">Daniel had access to the painting and a reason to resent his employer.</span><span>&quot;,
+</span><span>          &quot;</span><span style="color:#a3be8c;">The simplest explanation may be that Daniel took the painting.</span><span>&quot;
+</span><span>        ]
+</span><span>      ),
+</span><span>      juror(
+</span><span>        &quot;</span><span style="color:#a3be8c;">juror_4</span><span>&quot;,
+</span><span>        &quot;</span><span style="color:#a3be8c;">A university lecturer in philosophy who enjoys analysing arguments.</span><span>&quot;,
+</span><span>        &quot;</span><span style="color:#a3be8c;">Analytical, articulate, and sceptical. Values logical consistency, but can become detached from the human side of a situation.</span><span>&quot;,
+</span><span>        [&quot;</span><span style="color:#a3be8c;">Reason</span><span>&quot;, &quot;</span><span style="color:#a3be8c;">Consistency</span><span>&quot;, &quot;</span><span style="color:#a3be8c;">Intellectual honesty</span><span>&quot;],
+</span><span>        [&quot;</span><span style="color:#a3be8c;">Wants to avoid an irrational decision</span><span>&quot;, &quot;</span><span style="color:#a3be8c;">Enjoys finding weaknesses in arguments</span><span>&quot;],
+</span><span>        [
+</span><span>          &quot;</span><span style="color:#a3be8c;">The evidence establishes opportunity, but not identity.</span><span>&quot;,
+</span><span>          &quot;</span><span style="color:#a3be8c;">The jury should distinguish what is known from what is merely plausible.</span><span>&quot;
+</span><span>        ]
+</span><span>      ),
+</span><span>      juror(
+</span><span>        &quot;</span><span style="color:#a3be8c;">juror_5</span><span>&quot;,
+</span><span>        &quot;</span><span style="color:#a3be8c;">A gallery assistant who works at a small contemporary art space.</span><span>&quot;,
+</span><span>        &quot;</span><span style="color:#a3be8c;">Knowledgeable about the art world, somewhat elitist, and protective of cultural institutions.</span><span>&quot;,
+</span><span>        [&quot;</span><span style="color:#a3be8c;">Art</span><span>&quot;, &quot;</span><span style="color:#a3be8c;">Cultural heritage</span><span>&quot;, &quot;</span><span style="color:#a3be8c;">Professional integrity</span><span>&quot;],
+</span><span>        [&quot;</span><span style="color:#a3be8c;">Feels personally affected by the theft</span><span>&quot;, &quot;</span><span style="color:#a3be8c;">Wants the value of the painting and the gallery&#39;s work respected</span><span>&quot;],
+</span><span>        [
+</span><span>          &quot;</span><span style="color:#a3be8c;">Someone working at the gallery would understand how to remove and transport the painting.</span><span>&quot;,
+</span><span>          &quot;</span><span style="color:#a3be8c;">Daniel&#39;s familiarity with the building makes his access more relevant than that of an ordinary visitor.</span><span>&quot;
+</span><span>        ]
+</span><span>      )
+</span><span>    ]
+</span><span>
+</span><span>case_brief = &quot;&quot;&quot;
+</span><span style="color:#a3be8c;">CASE: State v. Daniel Mercer
+</span><span style="color:#a3be8c;">CHARGE: Theft of a valuable painting
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">THE CASE
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">On 14 June, the Bellwether Gallery hosted a private reception.
+</span><span style="color:#a3be8c;">One of its most valuable paintings, &quot;Evening Light&quot;, insured
+</span><span style="color:#a3be8c;">for €180,000, was displayed in the main exhibition room.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">The painting was last seen at 19:50. At 21:12, a gallery
+</span><span style="color:#a3be8c;">employee discovered it was missing. It has never been recovered.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">THE DEFENDANT
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">Daniel Mercer was a gallery registrar. He had worked there
+</span><span style="color:#a3be8c;">for four years and was familiar with the building and its
+</span><span style="color:#a3be8c;">artwork handling procedures.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">Three weeks earlier, he had been passed over for promotion.
+</span><span style="color:#a3be8c;">He had expressed frustration with the decision.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">Daniel denies stealing the painting.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">THE EVIDENCE
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">1. ACCESS RECORDS
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">Daniel&#39;s employee access card was used to open a staff
+</span><span style="color:#a3be8c;">corridor door at 20:38. The system records the card used,
+</span><span style="color:#a3be8c;">not the identity of the person carrying it.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">Daniel denies entering the corridor.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">2. CCTV
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">At 20:42, a camera recorded an unidentified person walking
+</span><span style="color:#a3be8c;">towards the loading area carrying a flat, rectangular object
+</span><span style="color:#a3be8c;">wrapped in brown paper.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">The person&#39;s face and the object cannot be identified.
+</span><span style="color:#a3be8c;">There were no cameras covering the exhibition room or
+</span><span style="color:#a3be8c;">loading area.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">3. EYEWITNESS
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">A guest reported seeing someone they believed was Daniel
+</span><span style="color:#a3be8c;">near the staff corridor around 20:40. They described a man
+</span><span style="color:#a3be8c;">of roughly his build wearing a dark jacket, but did not
+</span><span style="color:#a3be8c;">clearly see his face.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">4. DANIEL&#39;S WHEREABOUTS
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">One guest remembers speaking with Daniel around 20:35.
+</span><span style="color:#a3be8c;">Another remembers seeing him in the main gallery around
+</span><span style="color:#a3be8c;">20:50.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">Neither can account for his whereabouts throughout the
+</span><span style="color:#a3be8c;">intervening period.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">5. OTHER ACCESS
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">Several employees could enter staff areas during the
+</span><span style="color:#a3be8c;">reception. The gallery curator also had a master key.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">No other person has been identified as the individual
+</span><span style="color:#a3be8c;">shown in the CCTV footage.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">THE ARGUMENTS
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">The prosecution argues that Daniel had the knowledge,
+</span><span style="color:#a3be8c;">opportunity and possible motive to steal the painting.
+</span><span style="color:#a3be8c;">It points to the access-card record, CCTV footage,
+</span><span style="color:#a3be8c;">eyewitness account and incomplete alibi.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">The defence argues that none of this evidence identifies
+</span><span style="color:#a3be8c;">Daniel as the thief. The access card does not establish
+</span><span style="color:#a3be8c;">who used it, the CCTV footage is inconclusive, and the
+</span><span style="color:#a3be8c;">eyewitness is uncertain. Other people also had access
+</span><span style="color:#a3be8c;">to the relevant areas.
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">THE QUESTION
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">Has the prosecution proved beyond reasonable doubt that
+</span><span style="color:#a3be8c;">Daniel Mercer stole the painting?
+</span><span style="color:#a3be8c;">
+</span><span style="color:#a3be8c;">Daniel is presumed innocent. The jury must decide based
+</span><span style="color:#a3be8c;">on the evidence presented, not suspicion or speculation.
+</span><span>&quot;&quot;&quot;
+</span><span>
+</span><span> </span><span style="color:#ebcb8b;">IO</span><span>.puts(&quot;</span><span style="color:#a3be8c;">Starting deliberation</span><span>&quot;)
+</span><span>
+</span><span>    result =
+</span><span>      </span><span style="color:#ebcb8b;">Deliberation</span><span>.run(jurors,
+</span><span>        </span><span style="color:#d08770;">max_cycles: 5</span><span>,
+</span><span>        </span><span style="color:#d08770;">max_messages_per_agent: 1</span><span>,
+</span><span>        </span><span style="color:#d08770;">initial_transcript: </span><span>[
+</span><span>          %{
+</span><span>            </span><span style="color:#d08770;">cycle: 0</span><span>,
+</span><span>            </span><span style="color:#d08770;">round: 0</span><span>,
+</span><span>            </span><span style="color:#d08770;">juror_id: </span><span>&quot;</span><span style="color:#a3be8c;">case-brief</span><span>&quot;,
+</span><span>            </span><span style="color:#d08770;">message: </span><span style="color:#ebcb8b;">String</span><span>.trim(case_brief)
+</span><span>          }
+</span><span>        ]
+</span><span>      )
+</span><span>
+</span><span>    state = result.coordinator.state
+</span><span>
+</span><span>    </span><span style="color:#ebcb8b;">IO</span><span>.inspect(
+</span><span>      %{
+</span><span>        </span><span style="color:#d08770;">cycles:</span><span> state.cycle,
+</span><span>        </span><span style="color:#d08770;">outcome:</span><span> state.outcome,
+</span><span>        </span><span style="color:#d08770;">contributions: </span><span style="color:#ebcb8b;">Enum</span><span>.reject(state.transcript, &amp;(&amp;</span><span style="color:#d08770;">1</span><span>.juror_id == &quot;</span><span style="color:#a3be8c;">case-brief</span><span>&quot;)),
+</span><span>        </span><span style="color:#d08770;">verdicts:</span><span> state.verdicts,
+</span><span>        </span><span style="color:#d08770;">beliefs: </span><span style="color:#ebcb8b;">Map</span><span>.new(result.jurors, </span><span style="color:#b48ead;">fn </span><span>{id, agent} -&gt; {id, agent.state.beliefs} </span><span style="color:#b48ead;">end</span><span>)
+</span><span>      },
+</span><span>      </span><span style="color:#d08770;">label: </span><span>&quot;</span><span style="color:#a3be8c;">Twelve-juror deliberation result</span><span>&quot;,
+</span><span>      </span><span style="color:#d08770;">pretty: true</span><span>,
+</span><span>      </span><span style="color:#d08770;">limit: </span><span style="color:#a3be8c;">:infinity
+</span><span>    )
+</span><span>
+</span><span>    result
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span>
+</span><span>  </span><span style="color:#b48ead;">defp </span><span style="color:#8fa1b3;">juror</span><span>(id, background, personality, values, motivations, beliefs) </span><span style="color:#b48ead;">do
+</span><span>    {id,
+</span><span>     %{
+</span><span>       </span><span style="color:#d08770;">background:</span><span> background,
+</span><span>       </span><span style="color:#d08770;">personality:</span><span> personality,
+</span><span>       </span><span style="color:#d08770;">values:</span><span> values,
+</span><span>       </span><span style="color:#d08770;">motivations:</span><span> motivations,
+</span><span>       </span><span style="color:#d08770;">beliefs:</span><span> beliefs
+</span><span>     }}
+</span><span>  </span><span style="color:#b48ead;">end
+</span><span style="color:#b48ead;">end
+</span><span>
+</span><span style="color:#ebcb8b;">TwelveAngryAgents</span><span>.</span><span style="color:#ebcb8b;">TwelveJurorPaintingSmall</span><span>.run()
+</span></code></pre>
+<p>We can run this script from the command line using <code>mix run scripts/twelve_juror_painting_small.exs</code>. Assuming everything goes well and the LLM is reachable it will give a result such as: </p>
+<pre data-lang="elixir" style="background-color:#2b303b;color:#c0c5ce;" class="language-elixir "><code class="language-elixir" data-lang="elixir"><span style="color:#ebcb8b;">Starting</span><span> deliberation
+</span><span style="color:#ebcb8b;">Twelve</span><span>-juror deliberation </span><span style="color:#d08770;">result:</span><span> %{
+</span><span>  </span><span style="color:#d08770;">outcome: </span><span style="color:#a3be8c;">:not_guilty</span><span>,
+</span><span>  </span><span style="color:#d08770;">cycles: 2</span><span>,
+</span><span>  </span><span style="color:#d08770;">contributions: </span><span>[
+</span><span>    %{
+</span><span>      </span><span style="color:#d08770;">message: </span><span>&quot;</span><span style="color:#a3be8c;">I&#39;ve been reviewing the access logs and timelines again, and I still maintain that this case hinges on where we draw the line between probability and proof. It is undeniable that Daniel had a motive stemming from his career frustration and the knowledge to execute such a theft; no one here knows those corridors better than he does. However, the prosecution cannot ignore a fundamental gap: the access record shows a card swipe at 20:38, but it fails to identify *who* swiped that specific ID badge. When I look closely, what looks like irrefutable evidence could easily be coincidence or even tampering if we aren&#39;t careful not to see patterns where they don&#39;t exist. Unless the state can definitively link Daniel&#39;s body to that 20:45 window—rather than just his card and motives—he remains presumed innocent in my eyes, regardless of how suspicious the timing appears on paper.</span><span>&quot;,
+</span><span>      </span><span style="color:#d08770;">round: 1</span><span>,
+</span><span>      </span><span style="color:#d08770;">cycle: 1</span><span>,
+</span><span>      </span><span style="color:#d08770;">juror_id: </span><span>&quot;</span><span style="color:#a3be8c;">juror_1</span><span>&quot;
+</span><span>    },
+</span><span>    %{
+</span><span>      </span><span style="color:#d08770;">message: </span><span>&quot;</span><span style="color:#a3be8c;">Juror juror_1 makes a compelling point about the gap in our evidence; I couldn&#39;t agree more if we aren&#39;t careful not to invent facts where none exist. However, since Daniel denies entering that corridor and no one has seen him with his arms full of art at 21:05 on CCTV or even mentioned seeing another person match that description there yet, it seems premature for us as a whole jury to assume he took the painting based solely on missing security footage and an unidentified card swipe. While I understand these circumstances make Daniel vulnerable in this situation given his frustration with being passed over earlier recently due to perceived unfairness regarding promotions denied previously despite qualifications exceeding peers&#39;, we must remember our primary responsibility here: ensuring justice rather than just convenience for those who might not get what they deserve according current societal standards alone; otherwise, how can we ever hope establish truth when people like him are unfairly targeted? Let&#39;s stick with facts presented so far instead of filling gaps ourselves before hearing all sides fully!</span><span>&quot;,
+</span><span>      </span><span style="color:#d08770;">round: 1</span><span>,
+</span><span>      </span><span style="color:#d08770;">cycle: 1</span><span>,
+</span><span>      </span><span style="color:#d08770;">juror_id: </span><span>&quot;</span><span style="color:#a3be8c;">juror_2</span><span>&quot;
+</span><span>    },
+</span><span>    %{
+</span><span>      </span><span style="color:#d08770;">message: </span><span>&quot;</span><span style="color:#a3be8c;">Look at it practically: if someone else had swiped Daniel&#39;s card and ran with a flat object, they would likely wait for less attention or use their own access instead of risking being seen immediately by him as an employee walking out later. People who want to steal don&#39;t usually leave witnesses in the room. The real risk here is that we ignore how dishonest people act when opportunities arise without hesitation because anger gives them a reason not to think twice. Unless he says which card was used or proves another person had his badge, I stick with him—because he has inside knowledge and motives—and until someone provides proof beyond what looks good on paper like the access log alone cannot do—he gets nothing more than accusations for using my time too much without being proven guilty of something serious in court before anyone else is even considered innocent despite having strong evidence against them! So please don&#39;t let me down here today by ignoring those facts while thinking only about sympathy instead justice; otherwise we might allow another victim to get away with hurting our own company unfairly again tomorrow morning when things go wrong everywhere all over once more soon enough if nothing gets fixed quickly before it spreads further wide around us all together within this gallery hall itself right now!</span><span>&quot;,
+</span><span>      </span><span style="color:#d08770;">round: 1</span><span>,
+</span><span>      </span><span style="color:#d08770;">cycle: 1</span><span>,
+</span><span>      </span><span style="color:#d08770;">juror_id: </span><span>&quot;</span><span style="color:#a3be8c;">juror_3</span><span>&quot;
+</span><span>    },
+</span><span>    %{
+</span><span>      </span><span style="color:#d08770;">message: </span><span>&quot;</span><span style="color:#a3be8c;">I believe our collective reasoning has slipped dangerously into speculation by allowing motive and opportunity to substitute for identity proof. We established that Daniel was seen near the corridor at 20:35–20:50, yet no camera footage places his *body* in the loading area with the painting between then and its discovery; furthermore, an employee access card is merely a functional record of credential usage, not a biometric identifier. While I acknowledge human fallibility regarding witness error or badge duplication, we must maintain our intellectual integrity: unless one juror can specify precisely how the CCTV timestamp at 20:45 corresponds to Daniel&#39;s movements rather than simply asserting correlation based on motive alone, the prosecution fails its burden of proving identity beyond reasonable doubt.</span><span>&quot;,
+</span><span>      </span><span style="color:#d08770;">round: 1</span><span>,
+</span><span>      </span><span style="color:#d08770;">cycle: 1</span><span>,
+</span><span>      </span><span style="color:#d08770;">juror_id: </span><span>&quot;</span><span style="color:#a3be8c;">juror_4</span><span>&quot;
+</span><span>    },
+</span><span>    %{
+</span><span>      </span><span style="color:#d08770;">message: </span><span>&quot;</span><span style="color:#a3be8c;">The issue of professional integrity is precisely why we lean heavily on Daniel here! When a colleague with four years in this specific field—someone who has handled heavy works without incident since graduation—is proven guilty merely because they were passed over for promotion, it doesn&#39;t just hurt the gallery; it strikes at our very concept of art as honest stewardship. You talk about motive and opportunity being insufficient on their own, but consider: if a visitor stole something, would they be able to navigate staff corridors with that specific burden without raising suspicion? That knowledge is unique to us! And let&#39;s not forget my personal connection—I felt the weight loss in our heritage directly because this wasn&#39;t just cash stolen; it was *Evening Light*, which belongs to everyone&#39;s cultural future. If we ignore Daniel&#39;s grievance and how someone betrayed by their fair treatment might act out without thinking twice, then who protects artists from having their lives ruined for crimes they didn&#39;t commit? We need a verdict that reflects not only facts but also our moral obligation to protect those vulnerable moments in professional life where injustice can flourish unchecked!</span><span>&quot;,
+</span><span>      </span><span style="color:#d08770;">round: 1</span><span>,
+</span><span>      </span><span style="color:#d08770;">cycle: 1</span><span>,
+</span><span>      </span><span style="color:#d08770;">juror_id: </span><span>&quot;</span><span style="color:#a3be8c;">juror_5</span><span>&quot;
+</span><span>    },
+</span><span>    %{
+</span><span>      </span><span style="color:#d08770;">message: </span><span>&quot;</span><span style="color:#a3be8c;">I hear the passion from both sides, but as a retired detective who investigated property crimes for thirty years, I&#39;ve learned that </span><span style="color:#96b5b4;">\&quot;</span><span style="color:#a3be8c;">pattern recognition</span><span style="color:#96b5b4;">\&quot;</span><span style="color:#a3be8c;"> is where we often slip up and convict innocent people based on nothing more than motive and opportunity. We know Daniel had access; now it&#39;s being argued he has a reason to steal because of his promotion dispute. That explains *why* he might commit the theft, but it doesn&#39;t prove *who* did it at 20:45 when an unidentified figure walked out with the flat object—something only someone inside or someone who knew exactly where that painting was moved could do quickly without raising alarms in a crowded room.</span><span style="color:#96b5b4;">\n\n</span><span style="color:#a3be8c;">We cannot simply fill our evidence gaps by assuming Daniel must be guilty because he&#39;s upset about not getting promoted and no one else was caught on camera at that exact time. The card swipe proves opportunity, but unless we see his face or find physical proof linking him to the painting, I can&#39;t meet my duty to return a verdict of </span><span style="color:#96b5b4;">\&quot;</span><span style="color:#a3be8c;">guilty beyond reasonable doubt.</span><span style="color:#96b5b4;">\&quot;</span><span style="color:#a3be8c;"> If we ignore the reality that innocent employees have access badges too and someone could easily impersonate Daniel during this specific theft scenario just because no one saw them directly—like an internal transfer or badge duplication scheme—the whole point collapses. Until we see something more than suspicion, I&#39;m voting not guilty as it stands right now in my mind based on what&#39;s actually proven before us today here instead of theory alone about how frustrating things feel personally within this case itself!</span><span>&quot;,
+</span><span>      </span><span style="color:#d08770;">round: 1</span><span>,
+</span><span>      </span><span style="color:#d08770;">cycle: 2</span><span>,
+</span><span>      </span><span style="color:#d08770;">juror_id: </span><span>&quot;</span><span style="color:#a3be8c;">juror_1</span><span>&quot;
+</span><span>    },
+</span><span>    %{
+</span><span>      </span><span style="color:#d08770;">message: </span><span>&quot;</span><span style="color:#a3be8c;">I feel a strong sense of unease about our growing anxiety regarding Daniel; I know he was unfairly passed over for promotion and that this injustice could make anyone reckless if pushed too far by desperation or frustration—but even in his anger, we must guard against letting suspicion cloud our judgment to the point where guilt becomes certain without proof. Since no one has directly seen him holding the painting at 20:45 or linked him physically beyond an unverified card swipe and ambiguous witness descriptions that many people could match, I believe we still have too much doubt left for a guilty verdict based on motive alone rather than clear evidence tying his actions to specific criminal intent; unless further clarity emerges soon about how exactly he moved between rooms during those minutes using just the corridor access shown in logs without raising alarms himself as an insider who knows everyone&#39;s routines perfectly well here then I think voting not guilty is still most fair given all concerns voiced so far today by colleagues like these two others speaking up now right away! Let us hear fully before deciding something serious about someone else’s life together within this jury room tonight.</span><span>&quot;,
+</span><span>      </span><span style="color:#d08770;">round: 1</span><span>,
+</span><span>      </span><span style="color:#d08770;">cycle: 2</span><span>,
+</span><span>      </span><span style="color:#d08770;">juror_id: </span><span>&quot;</span><span style="color:#a3be8c;">juror_2</span><span>&quot;
+</span><span>    },
+</span><span>    %{
+</span><span>      </span><span style="color:#d08770;">message: </span><span>&quot;</span><span style="color:#a3be8c;">Listen up! Juror 1 talks about pattern recognition like it matters here; I won&#39;t pay for that luxury of yours when honest people get taken advantage of! If someone else stole from us earlier while we let them walk away with our money and art then the damage is already done again just because you want to wait around too long. That painting disappeared at 21:10 after Daniel knew exactly where it was moved; his frustration over being passed up for promotion gives him every reason in hell not to think twice about taking revenge on this company right now! His access record shows he swiped that card alone then vanished from sight immediately while others had master keys too but we ignore how quickly dishonest people act without perfect cover so why should Daniel be different just because someone claims they didn&#39;t catch his name on a log yet? We owe it to ourselves and the gallery not to let another thief escape simply because he looks guilty enough based on who else has been bad at our own company before! So don’t think I am being unfair only for once here; if we want justice then hold accountable anyone caught in lies today even if their badge doesn&#39;t match him perfectly since everyone knows badges get shared freely without permission sometimes anyway right now within this very room itself together with us all facing each other directly no matter what others say next!</span><span>&quot;,
+</span><span>      </span><span style="color:#d08770;">round: 1</span><span>,
+</span><span>      </span><span style="color:#d08770;">cycle: 2</span><span>,
+</span><span>      </span><span style="color:#d08770;">juror_id: </span><span>&quot;</span><span style="color:#a3be8c;">juror_3</span><span>&quot;
+</span><span>    },
+</span><span>    %{
+</span><span>      </span><span style="color:#d08770;">message: </span><span>&quot;</span><span style="color:#a3be8c;">The emotional appeals to </span><span style="color:#96b5b4;">\&quot;</span><span style="color:#a3be8c;">betrayal</span><span style="color:#96b5b4;">\&quot;</span><span style="color:#a3be8c;"> and professional integrity are dangerously seductive, but they divert us from our core logical task: distinguishing between what is known (a card swipe at 20:38) and what we are being asked to believe (that Daniel was the person holding a brown package three minutes later). Juror_1 noted that badge duplication schemes or internal transfers could explain the unlinked access record; if this possibility remains logically open despite prosecution silence, then guilt is not established beyond reasonable doubt. Motive provides the *context* for opportunity but cannot bridge the evidentiary gap between an anonymous card swipe and a specific individual&#39;s identity without direct physical proof linking Daniel to that object in time or space.</span><span>&quot;,
+</span><span>      </span><span style="color:#d08770;">round: 1</span><span>,
+</span><span>      </span><span style="color:#d08770;">cycle: 2</span><span>,
+</span><span>      </span><span style="color:#d08770;">juror_id: </span><span>&quot;</span><span style="color:#a3be8c;">juror_4</span><span>&quot;
+</span><span>    },
+</span><span>    %{
+</span><span>      </span><span style="color:#d08770;">message: </span><span>&quot;</span><span style="color:#a3be8c;">Juror 3 is making a mistake by assuming badges are shared freely; that contradicts our established facts where Daniel explicitly denied entering the corridor and no one else has claimed his identity card! Let me be clear: yes, motive makes him vulnerable to temptation when fairness is betrayed like this in such public eyes regarding promotion disputes, but we cannot ignore my core belief about professional integrity. The theft of a masterpiece isn&#39;t just a burglary—it&#39;s an assault on our cultural heritage that demands the highest standard of proof before ruining lives based on suspicion alone! If guilt requires more than opportunity and motive—as I firmly believe—then until someone can definitively link Daniel to that brown package without relying solely on his access record which clearly shows no name attached—we have reasonable doubt about whether he was physically present with it during those chaotic minutes when only an insider truly understood how the reception rooms were set up for moving heavy objects unnoticed!</span><span>&quot;,
+</span><span>      </span><span style="color:#d08770;">round: 1</span><span>,
+</span><span>      </span><span style="color:#d08770;">cycle: 2</span><span>,
+</span><span>      </span><span style="color:#d08770;">juror_id: </span><span>&quot;</span><span style="color:#a3be8c;">juror_5</span><span>&quot;
+</span><span>    }
+</span><span>  ],
+</span><span>  </span><span style="color:#d08770;">verdicts:</span><span> %{
+</span><span>    </span><span style="color:#d08770;">1 </span><span>=&gt; %{
+</span><span>      &quot;</span><span style="color:#a3be8c;">juror_1</span><span>&quot; =&gt; </span><span style="color:#a3be8c;">:not_guilty</span><span>,
+</span><span>      &quot;</span><span style="color:#a3be8c;">juror_2</span><span>&quot; =&gt; </span><span style="color:#a3be8c;">:not_guilty</span><span>,
+</span><span>      &quot;</span><span style="color:#a3be8c;">juror_3</span><span>&quot; =&gt; </span><span style="color:#a3be8c;">:guilty</span><span>,
+</span><span>      &quot;</span><span style="color:#a3be8c;">juror_4</span><span>&quot; =&gt; </span><span style="color:#a3be8c;">:not_guilty</span><span>,
+</span><span>      &quot;</span><span style="color:#a3be8c;">juror_5</span><span>&quot; =&gt; </span><span style="color:#a3be8c;">:guilty
+</span><span>    },
+</span><span>    </span><span style="color:#d08770;">2 </span><span>=&gt; %{
+</span><span>      &quot;</span><span style="color:#a3be8c;">juror_1</span><span>&quot; =&gt; </span><span style="color:#a3be8c;">:not_guilty</span><span>,
+</span><span>      &quot;</span><span style="color:#a3be8c;">juror_2</span><span>&quot; =&gt; </span><span style="color:#a3be8c;">:not_guilty</span><span>,
+</span><span>      &quot;</span><span style="color:#a3be8c;">juror_3</span><span>&quot; =&gt; </span><span style="color:#a3be8c;">:not_guilty</span><span>,
+</span><span>      &quot;</span><span style="color:#a3be8c;">juror_4</span><span>&quot; =&gt; </span><span style="color:#a3be8c;">:not_guilty</span><span>,
+</span><span>      &quot;</span><span style="color:#a3be8c;">juror_5</span><span>&quot; =&gt; </span><span style="color:#a3be8c;">:not_guilty
+</span><span>    }
+</span><span>  },
+</span><span>  </span><span style="color:#d08770;">beliefs:</span><span> %{
+</span><span>    &quot;</span><span style="color:#a3be8c;">juror_1</span><span>&quot; =&gt; [&quot;</span><span style="color:#a3be8c;">The access-card record showing Daniel&#39;s ID at 20:38 is significant evidence of opportunity; it establishes he was likely in position to commit the crime, even though the system does not prove he personally swiped it.</span><span>&quot;,
+</span><span>     &quot;</span><span style="color:#a3be8c;">Daniel&#39;s employment dispute provides a possible motive for theft stemming from his frustration over being passed over for promotion, but as with all motives, this alone proves very little without corroborating action like placing him physically on scene.</span><span>&quot;,
+</span><span>     &quot;</span><span style="color:#a3be8c;">I am concerned that I might see patterns where they do not exist; there is a distinct risk the prosecution&#39;s narrative relies too heavily on coincidence—such as Daniel walking out later while an unidentified person enters at 20:45—or tampering with records, rather than definitive proof of guilt.</span><span>&quot;,
+</span><span>     &quot;</span><span style="color:#a3be8c;">Daniel denied entering the corridor and has no direct alibi for that specific window; however, without a positive identification linking his body to the CCTV footage or proving someone else used his badge specifically against him (such as through internal transfer procedures I have seen in my career), my burden remains on whether this meets the &#39;beyond reasonable doubt&#39; standard given the evidence gaps.</span><span>&quot;],
+</span><span>    &quot;</span><span style="color:#a3be8c;">juror_2</span><span>&quot; =&gt; [&quot;</span><span style="color:#a3be8c;">The evidence against Daniel is still not strong enough for a conviction because we lack physical confirmation linking him specifically to the stolen painting at 21:05, and the access card swipe remains unidentified.</span><span>&quot;,
+</span><span>     &quot;</span><span style="color:#a3be8c;">People can make mistakes or be victims of fraud without being criminals; I remain concerned that we might label Daniel guilty solely based on his motive (frustration over promotion denial) rather than proof of actual guilt regarding the theft himself.</span><span>&quot;,
+</span><span>     &quot;</span><span style="color:#a3be8c;">Even though there was clear injustice in passing Daniel over for promotion, frustration does not constitute evidence; it only explains a potential reason why someone *might* steal once decided to do so, but without physical confirmation linking him to the painting, we must guard against letting our anxiety about his unfairness cloud our judgment.</span><span>&quot;,
+</span><span>     &quot;</span><span style="color:#a3be8c;">We must strictly avoid filling evidentiary gaps with assumptions of guilt or motive. Assuming Daniel carried the object simply because he was upset or had access violates my duty to ensure fairness and protect an innocent person from punishment if that assumption is incorrect.</span><span>&quot;],
+</span><span>    &quot;</span><span style="color:#a3be8c;">juror_3</span><span>&quot; =&gt; [&quot;</span><span style="color:#a3be8c;">Daniel had direct access to the painting at the time it went missing because he is a registrar intimately familiar with gallery security procedures.</span><span>&quot;,
+</span><span>     &quot;</span><span style="color:#a3be8c;">The simple explanation—that Daniel took advantage of that specific moment and ran immediately—fits best with my experience where dishonest people do not always wait for perfect cover; they act when the opportunity arises, period.</span><span>&quot;,
+</span><span>     &quot;</span><span style="color:#a3be8c;">Daniel&#39;s recent frustration over being passed up for promotion gives him a clear personal motive to resent his employer, and I won&#39;t ignore how quickly someone in that position might turn on their company.</span><span>&quot;,
+</span><span>     &quot;</span><span style="color:#a3be8c;">Access cards are easily shared or borrowed by staff without authorization; an ID badge swipe does not prove Daniel was the one who entered unless we see his hand grab the card.</span><span>&quot;],
+</span><span>    &quot;</span><span style="color:#a3be8c;">juror_4</span><span>&quot; =&gt; [&quot;</span><span style="color:#a3be8c;">The evidence establishes opportunity (via access card usage) but fails to establish identity.</span><span>&quot;,
+</span><span>     &quot;</span><span style="color:#a3be8c;">The prosecution must distinguish between what is known and what is merely plausible; motive alone cannot substitute for positive proof of guilt.</span><span>&quot;,
+</span><span>     &quot;</span><span style="color:#a3be8c;">A functional record like an employee access card does not prove the specific individual who used it, especially in the absence of biometric data or eyewitness confirmation linked directly to that swipe time.</span><span>&quot;,
+</span><span>     &quot;</span><span style="color:#a3be8c;">I remain sceptical regarding any argument that attempts to bridge the gap between opportunity and identity through circumstantial plausibility without addressing logical loopholes such as badge misuse or witness error.</span><span>&quot;,
+</span><span>     &quot;</span><span style="color:#a3be8c;">The prosecution&#39;s attempt to link Daniel&#39;s movements at 20:35–20:50 with the CCTV footage of an unidentified person carries a significant burden of proof that has currently not been met, specifically regarding how they exclude alternate explanations like other staff members having access or badge duplication schemes as highlighted by fellow jurors.</span><span>&quot;,
+</span><span>     &quot;</span><span style="color:#a3be8c;">Allowing speculative narratives about Daniel&#39;s motive (frustration over promotion) to influence verdicts risks convicting based on psychological suspicion rather than factual evidence of identity.</span><span>&quot;],
+</span><span>    &quot;</span><span style="color:#a3be8c;">juror_5</span><span>&quot; =&gt; [&quot;</span><span style="color:#a3be8c;">Daniel Mercer is uniquely qualified as an inside job because he works at the gallery; ordinary visitors would not know how to navigate staff corridors without raising suspicion.</span><span>&quot;,
+</span><span>     &quot;</span><span style="color:#a3be8c;">The theft of a masterpiece from our cultural heritage violates professional integrity in ways that casual burglary never could, so Daniel&#39;s specific knowledge makes his denial less convincing than it seems on paper.</span><span>&quot;,
+</span><span>     &quot;</span><span style="color:#a3be8c;">Although other employees had access cards and keys (like the curator), I still believe only someone with four years like Daniel would know exactly how to transport such a heavy object without being noticed by others in the reception room during that chaotic timeframe.</span><span>&quot;,
+</span><span>     &quot;</span><span style="color:#a3be8c;">Daniel was passed over for promotion recently, creating a specific grievance against our institution; this personal betrayal affects me deeply as an art lover who values fairness within professional communities and creates a vulnerability where his anger has overridden caution regarding security protocols.</span><span>&quot;,
+</span><span>     &quot;</span><span style="color:#a3be8c;">I must remain firm: guilt requires more than motive or opportunity alone. The access card being unlinked to Daniel&#39;s physical presence is a critical evidentiary gap involving &#39;who&#39; used the badge, which allows for logical doubt that he was physically present with the painting despite timing correlations.</span><span>&quot;]
+</span><span>  }
+</span><span>}
+</span></code></pre>
+<p>In this case, the jury only needed 2 cycles before reaching a non-guilty verdict, though the outcome can differ from run to run. In some cases, the discussions can go on for quite a while and could end up in a hung jury situation as well (still no consensus after reaching the maximum number of cycles). It is quite fun to play around with different cases and different personalities, so give this type of setup a try.</p>
+<p>A couple of interesting things to note from this project, in no particular order:</p>
+<p>While the agent setup was very basic, I quite like the organization of the code this way using Jido. I especially like that you can mix &quot;regular&quot; Elixir code with an agentic paradigm very easily.</p>
+<p>The agents seem to be quite on point with the discussion. Yes, sometimes the decision-making could be improved by a better model and facts were occasionally hallucinated, but the agents did consider the facts of the case and their personalities quite well. In fact, I would say the fact that the agents are not always perfectly reasoning adds to the use case and makes things interesting.</p>
+<p>A lot of things depend on the flow of the proceedings. Here I made my life for this small experiment quite easy by having a discussion go in cycles and rounds, but a more realistic version can be quite messy. This is especially true if you take into account that agents can keep talking quite a lot and could be acting maliciously to get their point across (e.g.: spam the discussion).</p>
+<p>The representation of the internal state of the agent is also something that is worth diving into deeper. How does it actually affect the decision-making of the agent with an LLM? Is the division of the internal state really needed?</p>
+<p>The interplay between the model and the prompt used is very important. This goes for many LLM-based approaches, but especially with local models, where the model being used is more limited, we likely have to tune the prompt a bit more so the model does not hallucinate facts.</p>
+<p>I have found this quite a fun experiment to play around with. It is interesting to see how easily you can get a basic multi-agent setup running with Jido, while still having the flexibility of regular Elixir code. While I am thankful that agents are not currently used for such high-stakes decisions, seeing different agents discuss the same case with their own personalities, quirks and perspectives is fun to toy around with. It would be a neat idea to see how closely a much more sophisticated setup could replicate how an actual person would make a decision. There is certainly more to explore, especially when it comes to the flow of discussions, agent state and the influence of different models.</p>
+
+
+    </div>
+  </section>
+</body>
+
+</html>
